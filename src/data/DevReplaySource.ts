@@ -20,6 +20,7 @@ export class DevReplaySource implements DataSource {
   private statusCb: (s: ConnectionStatus, msg?: string) => void = () => {}
   private timers: number[] = []
   private replaying = false
+  private queued = '' // keys sent during the replay, run when it ends
 
   // Tiny firmware model. Starts as the fixture ends: EMP01..03 enrolled,
   // nobody inside, Q=0, task at ring 3.
@@ -48,7 +49,11 @@ export class DevReplaySource implements DataSource {
   }
 
   async send(text: string) {
-    if (this.replaying) return // like the real Uno: busy booting
+    // Like the real Uno: while busy, keys wait in the receive buffer.
+    if (this.replaying) {
+      this.queued += text
+      return
+    }
     for (const ch of text) this.handleKey(ch)
   }
 
@@ -58,7 +63,12 @@ export class DevReplaySource implements DataSource {
     this.replaying = true
     const lines = fixture.split('\n').map((l) => l.replace(/\r$/, ''))
     lines.forEach((line, i) => this.later(i * LINE_DELAY_MS, () => this.lineCb(line)))
-    this.later(lines.length * LINE_DELAY_MS, () => { this.replaying = false })
+    this.later(lines.length * LINE_DELAY_MS, () => {
+      this.replaying = false
+      const keys = this.queued
+      this.queued = ''
+      for (const ch of keys) this.handleKey(ch)
+    })
   }
 
   /** Run fn after ms, and remember the timer so disconnect() can cancel it. */
