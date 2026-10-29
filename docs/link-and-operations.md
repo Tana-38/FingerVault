@@ -35,7 +35,8 @@ pages --button--> commands.ts (whitelist + boot gate) --> connection.sendText --
 | `src/types/employee.ts` | `Employee` and `AttendanceRecord` | Browser-only fields (nickname, receive time) are kept apart from firmware fields |
 | `src/data/parser.ts` | `LineParser.feed(line)`: one line in, one event out | A table of regexes copied from the firmware's `Serial.print` strings; 3 states (normal, GDT table, V86 dump) because those outputs span several lines |
 | `src/data/store.ts` | Zustand store + `applyEvent(state, event)` | All "what does this event change" logic is in one pure function, so it can be tested; only attendance + nicknames are saved to localStorage |
-| `src/data/codes.ts` | Gray, Gray to binary, BCD (double-dabble), bits | Same algorithms as the firmware so the UI matches the LCD |
+| `src/arch/counter.ts` | Teammate's model: Gray, BCD double-dabble (with steps), T-flip-flop up/down counter, state table | One implementation for the whole app; `codes.test.ts` checks it against literal ports of the firmware functions |
+| `src/data/codes.ts` | BIN / GRAY / BCD bits of Q for the dashboard | A thin layer over `src/arch/counter.ts` so the UI matches the LCD |
 | `src/data/describe.ts` | Short text for an event | Used by toasts |
 | `src/data/connection.ts` | Wires source -> parser -> store | The only place they meet; also runs the 1 s admin countdown |
 | `src/data/WebSerialSource.ts` | Real USB serial at 115200 | `LineSplitter` keeps half-received lines until their `\n` arrives |
