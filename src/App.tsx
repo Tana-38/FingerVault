@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import Dashboard from './pages/Dashboard'
 import Control from './pages/Control'
+import Employees from './pages/Employees'
 import Toast from './pages/components/Toast'
 
 const TABS = ['Dashboard', 'Control', 'Employees', 'Attendance'] as const
@@ -24,7 +25,8 @@ export default function App() {
       <main>
         {tab === 'Dashboard' && <Dashboard />}
         {tab === 'Control' && <Control />}
-        {(tab === 'Employees' || tab === 'Attendance') && <p>{tab} page coming soon.</p>}
+        {tab === 'Employees' && <Employees />}
+        {tab === 'Attendance' && <p>Attendance page coming soon.</p>}
       </main>
       <Toast />
     </div>
