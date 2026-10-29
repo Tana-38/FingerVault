@@ -3,6 +3,7 @@
 // rendered once, so command replies show up on every page.
 import { useState } from 'react'
 import Dashboard from './pages/Dashboard'
+import Control from './pages/Control'
 import Toast from './pages/components/Toast'
 
 const TABS = ['Dashboard', 'Control', 'Employees', 'Attendance'] as const
@@ -22,7 +23,8 @@ export default function App() {
       </nav>
       <main>
         {tab === 'Dashboard' && <Dashboard />}
-        {tab !== 'Dashboard' && <p>{tab} page coming soon.</p>}
+        {tab === 'Control' && <Control />}
+        {(tab === 'Employees' || tab === 'Attendance') && <p>{tab} page coming soon.</p>}
       </main>
       <Toast />
     </div>
