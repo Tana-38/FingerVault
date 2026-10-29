@@ -1,6 +1,9 @@
 // PLACEHOLDER shell with simple tabs. Harshu's real shell (src/shell/) will
-// replace this file; the pages themselves don't depend on it.
+// replace this file. The only thing the real shell must keep is <Toast />,
+// rendered once, so command replies show up on every page.
 import { useState } from 'react'
+import Dashboard from './pages/Dashboard'
+import Toast from './pages/components/Toast'
 
 const TABS = ['Dashboard', 'Control', 'Employees', 'Attendance'] as const
 type Tab = (typeof TABS)[number]
@@ -18,8 +21,10 @@ export default function App() {
         ))}
       </nav>
       <main>
-        <p>{tab} page coming soon.</p>
+        {tab === 'Dashboard' && <Dashboard />}
+        {tab !== 'Dashboard' && <p>{tab} page coming soon.</p>}
       </main>
+      <Toast />
     </div>
   )
 }

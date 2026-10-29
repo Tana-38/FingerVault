@@ -1,6 +1,38 @@
 /* PLACEHOLDER styling only. Styling is still to be decided (plain CSS or
-   Tailwind) and will be replaced by Harshu's theme. Keep this file tiny. */
+   Tailwind) and will be replaced by Harshu's theme. Just enough to be usable. */
 body { margin: 0; font-family: system-ui, sans-serif; background: #fff; color: #111; }
 .app { max-width: 1100px; margin: 0 auto; padding: 12px 16px; }
 .tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 12px; }
 .tabs button.active { font-weight: bold; }
+
+.card { border: 1px solid #ccc; border-radius: 6px; padding: 10px; margin-bottom: 10px; }
+.card h3 { margin: 0 0 6px; font-size: 1rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.muted { color: #666; font-size: 0.9em; }
+.banner { padding: 6px 8px; margin-bottom: 8px; border-radius: 4px; }
+.warn { background: #fff3cd; }
+.ok { color: #1a7f37; }
+.error { color: #c00; }
+.badge { border: 1px solid #888; border-radius: 4px; padding: 2px 8px; font-weight: bold; }
+.badge.ring0 { background: #ffe08a; }
+.admin { margin-top: 6px; font-weight: bold; }
+.big-number { font-size: 3rem; font-weight: bold; }
+.bits { display: flex; gap: 2px; align-items: center; margin: 2px 0; font-family: monospace; }
+.bits-label { width: 72px; font-size: 0.8em; }
+.bit { width: 20px; text-align: center; border: 1px solid #888; }
+.bit.on { background: #333; color: #fff; }
+.feed { list-style: none; padding: 0; margin: 0; }
+.event-type { font-weight: bold; }
+.toast { position: fixed; right: 16px; bottom: 16px; max-width: 360px; padding: 10px; border-radius: 6px;
+  background: #222; color: #fff; cursor: pointer; }
+.toast.error { background: #a00; color: #fff; }
+.toast.warn { background: #8a6d00; color: #fff; }
+.toast.ok { background: #1a7f37; color: #fff; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border-bottom: 1px solid #ddd; padding: 4px 6px; text-align: left; }
+.raw-log { height: 260px; overflow-y: auto; font-family: monospace; font-size: 0.8em; background: #f6f6f6;
+  padding: 6px; white-space: pre-wrap; }
+.dialog-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: flex;
+  align-items: center; justify-content: center; }
+.dialog { background: #fff; padding: 16px; border-radius: 6px; max-width: 360px; }
