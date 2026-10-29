@@ -15,7 +15,7 @@
 //   inputMode ('irq'|'poll'|null), sensorOnline (true|false|null)
 //   employees (by id), nicknames (by id), attendance
 //   rawLines (last 500), postLog, gdtRows, v86Lines, v86Active
-//   toast, pendingCommand
+//   toast, pendingCommand, pendingEnrollName
 
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
@@ -64,6 +64,8 @@ export interface AppData {
   // command feedback
   toast: Toast | null
   pendingCommand: { key: string; sentAt: number } | null
+  // Name typed in "Register employee", waiting for "[SYS] enrolled template ID N"
+  pendingEnrollName: string | null
 }
 
 export const initialData: AppData = {
@@ -92,6 +94,7 @@ export const initialData: AppData = {
   v86Active: false,
   toast: null,
   pendingCommand: null,
+  pendingEnrollName: null,
 }
 
 const ADMIN_ID = 1 // the firmware's ADMIN_ID
@@ -138,6 +141,18 @@ export function applyEvent(s: AppData, ev: AppEvent, now: number): Partial<AppDa
   if (s.pendingCommand && said) {
     changes.toast = { id: now, text: said.text, tone: said.tone }
     changes.pendingCommand = null
+  }
+
+  // "Register employee": the enroll worked, so the typed name belongs to this ID.
+  if (ev.kind === 'Enrolled' && s.pendingEnrollName) {
+    changes.nicknames = { ...s.nicknames, [ev.id]: s.pendingEnrollName }
+    changes.toast = { id: now, text: `Registered ${s.pendingEnrollName} as ID ${ev.id}`, tone: 'ok' }
+    changes.pendingEnrollName = null
+  }
+  // The enroll was refused or the Uno restarted: forget the name, so it can
+  // never be attached to someone enrolled later.
+  if (s.pendingEnrollName && (ev.kind === 'GpFault' || ev.kind === 'BootStarted' || ev.kind === 'TripleFault')) {
+    changes.pendingEnrollName = null
   }
   return changes
 }
@@ -286,6 +301,7 @@ interface Actions {
   showToast(text: string, tone: Tone): void
   dismissToast(): void
   setPendingCommand(key: string | null): void
+  setPendingEnrollName(name: string | null): void
 }
 
 export type AppState = AppData & Actions
@@ -306,7 +322,7 @@ export const useStore = create<AppState>()(
       setConnection: (status, msg = '') => {
         // Once the link is gone, the firmware state we knew is stale.
         if (status === 'disconnected' || status === 'error') {
-          set({ connection: status, connectionMsg: msg, protectedSeen: false, pendingCommand: null })
+          set({ connection: status, connectionMsg: msg, protectedSeen: false, pendingCommand: null, pendingEnrollName: null })
         } else {
           set({ connection: status, connectionMsg: msg })
         }
@@ -331,6 +347,7 @@ export const useStore = create<AppState>()(
       showToast: (text, tone) => set({ toast: { id: Date.now(), text, tone } }),
       dismissToast: () => set({ toast: null }),
       setPendingCommand: (key) => set({ pendingCommand: key ? { key, sentAt: Date.now() } : null }),
+      setPendingEnrollName: (name) => set({ pendingEnrollName: name }),
     }),
     {
       name: 'archbio-ems', // localStorage key

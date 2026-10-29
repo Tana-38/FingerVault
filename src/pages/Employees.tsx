@@ -48,7 +48,8 @@ export default function Employees() {
                   <td>{e.id}</td>
                   <td>{e.name}</td>
                   <td>
-                    <NicknameInput id={e.id} saved={nicknames[e.id] ?? ''} />
+                    {/* key: rebuild the box when the saved name changes (e.g. set by Register employee) */}
+                    <NicknameInput key={nicknames[e.id] ?? ''} id={e.id} saved={nicknames[e.id] ?? ''} />
                   </td>
                   <td>{e.inside ? 'Y' : 'N'}</td>
                   <td>{e.entries}</td>

@@ -50,22 +50,23 @@ export function commandsBlockedReason(): string | null {
 /**
  * Send one command. For 'x' pass the word the user typed in the confirm
  * dialog; anything other than "WIPE" is refused.
+ * Returns true if the key was actually sent.
  */
-export async function sendCommand(key: string, confirmWord?: string): Promise<void> {
+export async function sendCommand(key: string, confirmWord?: string): Promise<boolean> {
   const store = useStore.getState()
 
   if (!isAllowedCommand(key)) {
     store.showToast(`"${key}" is not an allowed command.`, 'error')
-    return
+    return false
   }
   if (key === 'x' && confirmWord !== WIPE_CONFIRM_WORD) {
     store.showToast(`Wipe cancelled: type ${WIPE_CONFIRM_WORD} to confirm.`, 'warn')
-    return
+    return false
   }
   const blocked = commandsBlockedReason()
   if (blocked) {
     store.showToast(blocked, 'warn')
-    return
+    return false
   }
 
   const info = COMMANDS[key]
@@ -75,14 +76,34 @@ export async function sendCommand(key: string, confirmWord?: string): Promise<vo
   } catch (e) {
     store.setPendingCommand(null)
     store.showToast('Send failed: ' + (e instanceof Error ? e.message : String(e)), 'error')
-    return
+    return false
   }
 
   if (info.replyTimeoutMs === 0) {
     store.showToast(`Sent "${key}": ${info.label} (the firmware prints nothing for this key).`, 'info')
-    return
+    return true
   }
   waitForReply(key, info.replyTimeoutMs)
+  return true
+}
+
+export const MAX_NAME_LENGTH = 30
+
+/**
+ * "Register employee": remember the name, then send 'e'. When the firmware
+ * replies "[SYS] enrolled template ID N", applyEvent saves the name as the
+ * nickname for N. If the enroll fails, the name is forgotten.
+ */
+export async function registerEmployee(name: string): Promise<void> {
+  const store = useStore.getState()
+  const clean = name.trim().slice(0, MAX_NAME_LENGTH)
+  if (!clean) {
+    store.showToast('Type a name first.', 'warn')
+    return
+  }
+  store.setPendingEnrollName(clean)
+  const sent = await sendCommand('e')
+  if (!sent) store.setPendingEnrollName(null)
 }
 
 /** If the pending command is still unanswered after `ms`, react to that. */
@@ -100,6 +121,11 @@ function waitForReply(key: string, ms: number) {
       return
     }
     s.setPendingCommand(null)
+    if (key === 'e' && s.pendingEnrollName) {
+      s.setPendingEnrollName(null)
+      s.showToast(`Enroll got no reply, so "${s.pendingEnrollName}" was not saved. Check the LCD (e.g. "ENROLL FAILED").`, 'warn')
+      return
+    }
     s.showToast(`No serial reply to "${key}". Check the LCD (e.g. "ENROLL FAILED").`, 'warn')
   }, ms)
 }

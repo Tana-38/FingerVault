@@ -1,7 +1,9 @@
 // Control Panel: buttons that send the firmware's serial test keys.
 import { useState } from 'react'
 import { useStore } from '../data/store'
-import { COMMANDS, WIPE_CONFIRM_WORD, commandsBlockedReason, sendCommand } from '../data/commands'
+import {
+  COMMANDS, MAX_NAME_LENGTH, WIPE_CONFIRM_WORD, commandsBlockedReason, registerEmployee, sendCommand,
+} from '../data/commands'
 import ConnectionBar from './components/ConnectionBar'
 import ConfirmDialog from './components/ConfirmDialog'
 import RawLog from './components/RawLog'
@@ -18,7 +20,9 @@ export default function Control() {
   const cpl = useStore((s) => s.cpl)
   const mode = useStore((s) => s.mode)
   const pending = useStore((s) => s.pendingCommand)
+  const pendingName = useStore((s) => s.pendingEnrollName)
   const [confirmWipe, setConfirmWipe] = useState(false)
+  const [newName, setNewName] = useState('')
 
   const blocked = commandsBlockedReason()
   const disabled = blocked !== null
@@ -47,6 +51,34 @@ export default function Control() {
           </button>
         </div>
         {pending && <div className="muted">Waiting for the firmware's reply to "{pending.key}"...</div>}
+      </div>
+
+      <div className="card">
+        <h3>Register employee</h3>
+        <div className="muted">
+          Type the person's name, click Enroll, then put the same finger on the sensor twice (follow the LCD).
+          The name is saved for the ID the firmware assigns. Needs ring 0: scan the admin first.
+        </div>
+        <form
+          className="row"
+          onSubmit={(e) => {
+            e.preventDefault() // stop the page from reloading
+            void registerEmployee(newName)
+            setNewName('')
+          }}
+        >
+          <input
+            value={newName}
+            placeholder="Employee name"
+            maxLength={MAX_NAME_LENGTH}
+            disabled={pendingName !== null}
+            onChange={(e) => setNewName(e.target.value)}
+          />
+          <button type="submit" disabled={disabled || pendingName !== null || !newName.trim()}>
+            Enroll with this name
+          </button>
+        </form>
+        {pendingName && <div className="muted">Enrolling "{pendingName}"... place the finger on the sensor.</div>}
       </div>
 
       <div className="card">

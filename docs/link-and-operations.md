@@ -43,7 +43,7 @@ pages --button--> commands.ts (whitelist + boot gate) --> connection.sendText --
 | `src/data/DevReplaySource.ts` | Fixture replay + fake firmware | For development without hardware (Harshu's MockSource is the demo replay) |
 | `src/data/commands.ts` | The only way to send keys | Whitelist `e v d c x p l 1-9`; blocked until PROTECTED MODE; `x` needs "WIPE" |
 | `src/pages/Dashboard.tsx` | Mode/ring, admin countdown, Q in BIN/GRAY/BCD, counters, feed | Only reads the store |
-| `src/pages/Control.tsx` | Command buttons, 1-9 keypad, raw log | Shows the "ring 3 -> #GP" hint: that fault is the demo |
+| `src/pages/Control.tsx` | Command buttons, Register employee form, 1-9 keypad, raw log | Shows the "ring 3 -> #GP" hint: that fault is the demo |
 | `src/pages/Employees.tsx` | Employee table with nicknames | Built from MATCH/ENROLL events and V86 dump rows |
 | `src/pages/Attendance.tsx` | Filterable log, CSV export, clear | Times are browser times; the firmware only knows uptime |
 | `src/pages/csv.ts` | Builds the CSV | BOM + CRLF + quoting so Excel opens it cleanly; `'` prefix stops formula injection |
@@ -66,6 +66,18 @@ pages --button--> commands.ts (whitelist + boot gate) --> connection.sendText --
   The first enroll in provisioning mode also starts a 15 s session.
 - The V86 dump footer gives `cycles` and `instr`, so IPC = instr / cycles
   (about 1.33) even before the proposed `[STAT]` line exists.
+
+## Employee names
+
+The firmware names every enrolled finger `EMPnn` and has no way to receive a
+name. Real names are nicknames kept in this browser (localStorage):
+
+- **Register employee** (Control tab): type a name, click Enroll, scan the
+  finger twice. `registerEmployee()` keeps the name in `pendingEnrollName`;
+  when `[SYS] enrolled template ID N` arrives, `applyEvent` saves it as the
+  nickname for N. A #GP, a reboot, a disconnect or no reply forgets it, so it
+  can't attach to the wrong person.
+- Any name can also be edited later on the Employees tab.
 
 ## Proposed firmware additions (for Viral)
 

@@ -73,6 +73,21 @@ describe('applyEvent details', () => {
     expect(c.adminSecondsLeft).toBe(15)
   })
 
+  it('Register employee: the typed name is saved for the ID the firmware enrolled', () => {
+    const s = { ...initialData, cpl: 0 as const, pendingEnrollName: 'Asha', pendingCommand: { key: 'e', sentAt: 0 } }
+    const c = applyEvent(s, { kind: 'Enrolled', id: 4 }, 5)
+    expect(c.nicknames).toEqual({ 4: 'Asha' })
+    expect(c.pendingEnrollName).toBeNull()
+    expect(c.toast?.text).toBe('Registered Asha as ID 4')
+  })
+
+  it('Register employee: a #GP (ring 3) forgets the name instead of saving it', () => {
+    const s = { ...initialData, cpl: 3 as const, pendingEnrollName: 'Asha' }
+    const c = applyEvent(s, { kind: 'GpFault', selector: 0x10, cpl: 3 }, 5)
+    expect(c.pendingEnrollName).toBeNull()
+    expect(c.nicknames).toBeUndefined()
+  })
+
   it('a pending command turns the next interesting event into a toast', () => {
     const s = { ...initialData, pendingCommand: { key: 'c', sentAt: 0 } }
     const c = applyEvent(s, { kind: 'GpFault', selector: 0x10, cpl: 3 }, 5)
