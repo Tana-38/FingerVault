@@ -1,14 +1,16 @@
 /**
  * counter.ts: Gray code, BCD, double-dabble and the T-flip-flop up/down counter model.
  *
- * ASSUMPTION (verify against ArchBio_EMS.ino): the attendance counter is a
- * 5-bit synchronous up/down counter built from T flip-flops (32 states,
- * Q0 = LSB). If the firmware width differs, change COUNTER_BITS and the
- * table follows automatically.
+ * Verified against ArchBio_EMS.ino (blueprint Appendix B): the attendance
+ * counter is a 5-bit synchronous up/down counter built from T flip-flops
+ * (CNT_BITS = 5, 32 states, Q0 = LSB). If the firmware width ever changes,
+ * change COUNTER_BITS and the table follows automatically.
  *
  * The pure counter functions wrap (31 -> 0 going UP, 0 -> 31 going DOWN).
- * The real system never does, because ENABLE gating blocks those two clocks.
- * See enableBlocked().
+ * The real system never does, because ENABLE gating blocks those two clocks
+ * (firmware opTick clocks only if UP && Q < 31, or DOWN && Q > 0).
+ * See enableBlocked(). src/data/codes.test.ts checks all of this against
+ * literal ports of the firmware functions.
  */
 
 export const COUNTER_BITS = 5
