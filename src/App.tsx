@@ -5,6 +5,7 @@ import { useState } from 'react'
 import Dashboard from './pages/Dashboard'
 import Control from './pages/Control'
 import Employees from './pages/Employees'
+import Attendance from './pages/Attendance'
 import Toast from './pages/components/Toast'
 
 const TABS = ['Dashboard', 'Control', 'Employees', 'Attendance'] as const
@@ -26,7 +27,7 @@ export default function App() {
         {tab === 'Dashboard' && <Dashboard />}
         {tab === 'Control' && <Control />}
         {tab === 'Employees' && <Employees />}
-        {tab === 'Attendance' && <p>Attendance page coming soon.</p>}
+        {tab === 'Attendance' && <Attendance />}
       </main>
       <Toast />
     </div>
