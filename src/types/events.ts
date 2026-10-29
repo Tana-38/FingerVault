@@ -39,9 +39,9 @@ export type AppEvent =
   | { kind: 'GdtRow'; row: GdtRow }
   // ---- Mode and privilege ----
   | { kind: 'ModeChanged'; mode: CpuMode }
-  | { kind: 'CplChanged'; cpl: Ring; reason: 'task' | 'provisioning' | 'admin' | 'expired' }
-  | { kind: 'AdminElevated'; seconds: number }
-  | { kind: 'AdminExpired' }
+  | { kind: 'CplChanged'; cpl: Ring; reason: 'task' | 'provisioning' }
+  | { kind: 'AdminElevated'; seconds: number } // means CPL is now 0
+  | { kind: 'AdminExpired' }                   // means CPL is now 3
   // ---- Fingerprint interrupt (INT 0Ah) ----
   | { kind: 'AccessGranted'; id: number; conf: number; dir: 'IN' | 'OUT' }
   | { kind: 'AccessDenied' }

@@ -1,0 +1,54 @@
+
+==== ArchBio-EMS : RESET -> REAL MODE (CR0.PE=0) ====
+[RM] map: IVT 000 | GDT 040 | CS 080 | DS 100 | SS 200 | ES/LOG 280
+[RM] POST1 decoder walk done
+[RM] POST2 strap 2C3..2C0 = 0xA
+[RM] POST3 RAM ok
+[RM] POST4 IVT: 0Ah=FP_ISR 0Ch=#SS 0Dh=#GP
+[RM] GDT: idx sel base limit acc DPL type
+    1   08  080  07F  8A  0   CODE
+    2   10  100  0FF  82  0   DATA RW
+    3   18  200  07F  82  0   DATA RW
+    4   23  100  0FF  E0  3   DATA RO
+    5   28  280  07F  82  0   DATA RW
+    6   33  080  07F  EA  3   CODE
+[RM] POST6 micro-program copied to CS:0000
+[RM] sensor OK cap=162 secLvl=3 templates=3
+[RM] touch idle LOW  -> INT0 on RISING edge
+[RM] POST8 DS rebuilt, employees=3
+[PM] CR0.PE=1, far JMP 0008:0000, STI -> PROTECTED MODE
+[PM] task at CPL=3
+keys: e=enroll v=view d=V86 dump c=clear x=wipe p=IRQ/poll 1-9=simulate match
+[INT 0Ah] MATCH id=2 conf=87 -> IN
+[DLD] counter Q=1
+[INT 0Ah] MATCH id=3 conf=99 -> IN
+[DLD] counter Q=2
+[INT 0Ah] MATCH id=2 conf=112 -> OUT
+[DLD] counter Q=1
+[EXC] #GP err=0x10 CPL=3 -> privileged op blocked, instruction skipped
+[INT 0Ah] MATCH id=1 conf=156 -> IN
+[PM] admin: trap frame CS/DS patched -> IRET to ring 0
+[DLD] counter Q=2
+[SYS] counter cleared
+
+===== V86 TASK: LEGACY LOG DUMP via COM1 (0x3F8) =====
+Real-mode addressing inside PM: CS=0008 DS=0010 ES=0028 (phys = seg*16 + off)
+ID NAME     IN ENTRIES LAST(s)
+01 EMP01    N 0001    00047 [ADMIN]
+02 EMP02    N 0001    00033
+03 EMP03    N 0001    00025
+--- EVENT LOG (ES segment, oldest first) ---
+t=00006s BOOT ID00 C:010 OCC:00
+t=00018s IN ID02 C:087 OCC:00
+t=00025s IN ID03 C:099 OCC:01
+t=00033s OUT ID02 C:112 OCC:02
+t=00040s FAULT ID00 C:016 OCC:01
+t=00047s IN ID01 C:156 OCC:01
+t=00052s CLEAR ID00 C:000 OCC:02
+OCCUPANCY BIN=00000 GRAY=00000 BCD=0000 0000
+PIPELINE cycles=412345 instr=549793 paired=137448
+IRQs=4 faults=1 V86 I/O traps=731
+===== END V86 TASK =====
+[PM] admin session over -> CPL=3
+[INT 0Ah] NO MATCH -> DENY
+[CFG] FP polling mode
