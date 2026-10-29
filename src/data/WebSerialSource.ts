@@ -56,6 +56,7 @@ export class WebSerialSource implements DataSource {
   private pipeDone: Promise<void> = Promise.resolve()
   private splitter = new LineSplitter()
   private closing = false // true while WE are closing, so errors are expected
+  private cancelled = false // Disconnect was pressed while the port chooser was open
 
   onLine(cb: (line: string) => void) { this.lineCb = cb }
   onStatus(cb: (s: ConnectionStatus, msg?: string) => void) { this.statusCb = cb }
@@ -66,6 +67,7 @@ export class WebSerialSource implements DataSource {
       this.statusCb('error', 'Web Serial is not available. Use desktop Chrome or Edge.')
       return
     }
+    this.cancelled = false
     this.statusCb('connecting')
 
     // 1. Let the user pick the Uno's port.
@@ -91,6 +93,12 @@ export class WebSerialSource implements DataSource {
       return
     }
 
+    // Disconnect was pressed while we were waiting: close it again right away.
+    if (this.cancelled) {
+      await port.close()
+      return
+    }
+
     this.port = port
     this.closing = false
     this.splitter.clear()
@@ -100,6 +108,7 @@ export class WebSerialSource implements DataSource {
   }
 
   async disconnect(): Promise<void> {
+    this.cancelled = true // in case connect() is still waiting for the chooser
     await this.closePort()
     this.statusCb('disconnected')
   }
