@@ -57,13 +57,6 @@ export default function App() {
 
       <main>{page === 'home' ? <Home onStartDemo={startDemo} /> : <Demo />}</main>
 
-      <footer className="footer">
-        <div className="wrap">
-          <b>FingerVault</b>, built on ArchBio-EMS: Arduino Uno firmware emulating the 8086 / Pentium, with a
-          React + Web Serial dashboard.
-        </div>
-      </footer>
-
       <Toast />
     </>
   )

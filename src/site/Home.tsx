@@ -8,12 +8,12 @@ interface Props {
 }
 
 const FEATURES = [
-  { tint: 'tint-lilac', title: 'Fingerprint attendance', text: 'An R307 optical sensor identifies each employee. The first scan is IN, the next is OUT.' },
-  { tint: 'tint-gold', title: 'Live occupancy counter', text: 'A 5-bit synchronous up/down counter tracks how many people are inside, shown in binary, Gray code and BCD.' },
-  { tint: 'tint-mint', title: 'Real protection faults', text: 'Admin actions from ring 3 raise a genuine #GP fault. An admin finger grants ring 0 for 15 seconds.' },
-  { tint: 'tint-blush', title: 'Virtual-8086 log dump', text: 'A "legacy" program reads the logs with real-mode addressing while the CPU stays in protected mode.' },
-  { tint: 'tint-sky', title: 'Live web dashboard', text: 'FingerVault talks to the Uno over USB with Web Serial: no server, no app to install.' },
-  { tint: 'tint-navy', title: 'Excel-ready reports', text: 'Every IN, OUT, denial and fault is logged with a timestamp and exports to CSV in one click.' },
+  { tint: 'tint-wine', title: 'Fingerprint attendance', text: 'An R307 optical sensor identifies each employee. The first scan is IN, the next is OUT.' },
+  { tint: 'tint-sage', title: 'Live occupancy counter', text: 'A 5-bit synchronous up/down counter tracks how many people are inside, shown in binary, Gray code and BCD.' },
+  { tint: 'tint-blush', title: 'Real protection faults', text: 'Admin actions from ring 3 raise a genuine #GP fault. An admin finger grants ring 0 for 15 seconds.' },
+  { tint: 'tint-olive', title: 'Virtual-8086 log dump', text: 'A "legacy" program reads the logs with real-mode addressing while the CPU stays in protected mode.' },
+  { tint: 'tint-wine', title: 'Live web dashboard', text: 'FingerVault talks to the Uno over USB with Web Serial: no server, no app to install.' },
+  { tint: 'tint-sage', title: 'Excel-ready reports', text: 'Every IN, OUT, denial and fault is logged with a timestamp and exports to CSV in one click.' },
 ]
 
 const DLD_CONCEPTS = [
@@ -60,6 +60,7 @@ const TEAM = [
   { initial: 'V', name: 'Viral', role: 'Hardware and firmware' },
   { initial: 'H', name: 'Harshu', role: 'App shell and architecture screens' },
   { initial: 'T', name: 'Tanaya', role: 'Live link, parser and operations screens' },
+  { initial: 'S', name: 'Shreenath', role: 'Team member' }, // TODO: Shreenath's role
 ]
 
 export default function Home({ onStartDemo }: Props) {
@@ -69,7 +70,6 @@ export default function Home({ onStartDemo }: Props) {
       <section className="hero">
         <div className="wrap">
           <div>
-            <div className="kicker">Biometric attendance · 8086 architecture · Digital logic</div>
             <h1>
               FingerVault: <em>a tiny 8086</em> guarding the door
             </h1>
