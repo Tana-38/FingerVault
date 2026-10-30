@@ -97,12 +97,17 @@ export class DevReplaySource implements DataSource {
         let id = 1
         while (this.enrolled.has(id)) id++
         this.enrolled.add(id)
+        // Like sysEnroll(): the first enroll in setup starts the 15 s session.
+        if (this.adminTimer === null) this.startAdminTimer()
         return this.print(`[SYS] enrolled template ID ${id}`)
       }
       case 'x':
         if (this.cpl !== 0) return this.gpFault()
         this.enrolled.clear()
         this.inside.clear()
+        // Like sysWipe(): no timer, stay in ring 0 = back to setup.
+        if (this.adminTimer !== null) clearTimeout(this.adminTimer)
+        this.adminTimer = null
         return this.print('[SYS] sensor DB + DS wiped')
       case 'p':
         this.polling = !this.polling
@@ -125,14 +130,20 @@ export class DevReplaySource implements DataSource {
     if (id === 1) {
       lines.push('[PM] admin: trap frame CS/DS patched -> IRET to ring 0')
       this.cpl = 0
-      if (this.adminTimer !== null) clearTimeout(this.adminTimer)
-      this.adminTimer = window.setTimeout(() => {
-        this.cpl = 3
-        this.print('[PM] admin session over -> CPL=3')
-      }, ADMIN_SESSION_MS)
+      this.startAdminTimer() // every admin scan restarts the 15 s
     }
     lines.push(`[DLD] counter Q=${this.inside.size}`)
     this.print(...lines)
+  }
+
+  /** (Re)start the 15 s ring-0 session; when it ends, drop to ring 3 like opTimer(). */
+  private startAdminTimer() {
+    if (this.adminTimer !== null) clearTimeout(this.adminTimer)
+    this.adminTimer = window.setTimeout(() => {
+      this.adminTimer = null
+      this.cpl = 3
+      this.print('[PM] admin session over -> CPL=3')
+    }, ADMIN_SESSION_MS)
   }
 
   /** A shortened V86 dump in the firmware's format. */
