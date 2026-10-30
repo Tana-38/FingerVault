@@ -52,6 +52,7 @@ pages --button--> commands.ts (whitelist + boot gate) --> connection.sendText --
 | `src/App.tsx` | Website shell: top bar, Home and "See how it works" pages (URL hash `#/` and `#/demo`) | Keeps `<Toast />`; "See how it works" starts the Dev replay when nothing is connected |
 | `src/site/Home.tsx` | Homepage explaining the project | All text is in arrays at the top, taken from the blueprint |
 | `src/site/Demo.tsx` | The four live screens with a "demo mode" banner | Used for showing the project without hardware |
+| `src/site/Slider.tsx` | Slow automatic slideshow on the homepage | Moves every 5.5 s, pauses on hover, stays still if the system asks for reduced motion |
 | `src/site/Lcd.tsx` | A look-alike of the Uno's 16x2 LCD (status view) | Built the same way as the firmware's `opLcd()` view 0 |
 | `src/theme.css` | "Painted sky" colours: light cream background, navy accents | All colours are variables at the top |
 
