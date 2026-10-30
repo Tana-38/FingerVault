@@ -17,7 +17,8 @@ export default function Toast() {
 
   if (!toast) return null
   return (
-    <div className={`toast ${toast.tone}`} role="status" onClick={dismiss}>
+    // key: each new toast re-mounts, so it slides in again
+    <div key={toast.id} className={`toast ${toast.tone}`} role="status" onClick={dismiss}>
       {toast.text}
     </div>
   )

@@ -51,7 +51,8 @@ export default function Dashboard() {
         {/* ---- Occupancy counter ---- */}
         <div className="card">
           <h3>Occupancy (Q)</h3>
-          <div className="big-number">{q}</div>
+          {/* key={q}: a new number re-mounts the element, which plays the "pop" animation */}
+          <div key={q} className="big-number pop">{q}</div>
           <BitBoxes label="BIN" bits={codes.bin} />
           <BitBoxes label="GRAY" bits={codes.gray} />
           <BitBoxes label="BCD tens" bits={codes.bcdTens} />

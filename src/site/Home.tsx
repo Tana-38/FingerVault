@@ -6,6 +6,10 @@ import Slider, { type Slide } from './Slider'
 import SerialTicker from './SerialTicker'
 import Reveal from './Reveal'
 import Duotone from './Duotone'
+import ScanDemo from './ScanDemo'
+import CounterPlayground from './CounterPlayground'
+import CountUp from './CountUp'
+import Tilt from './Tilt'
 
 interface Props {
   onStartDemo: () => void // opens "See how it works" with the demo running
@@ -22,10 +26,10 @@ const SLIDES: Slide[] = [
 
 // Key numbers, all from the blueprint / firmware.
 const STATS = [
-  { value: '768 B', label: 'emulated RAM' },
-  { value: '3', label: 'CPU modes' },
-  { value: '1.33', label: 'IPC, U/V pipeline' },
-  { value: '16', label: 'employee slots' },
+  { to: 768, decimals: 0, suffix: ' B', label: 'emulated RAM' },
+  { to: 3, decimals: 0, suffix: '', label: 'CPU modes' },
+  { to: 1.33, decimals: 2, suffix: '', label: 'IPC, U/V pipeline' },
+  { to: 16, decimals: 0, suffix: '', label: 'employee slots' },
 ]
 
 // Why FingerVault is needed: the problem with manual attendance, and the fix.
@@ -74,10 +78,10 @@ export default function Home({ onStartDemo }: Props) {
               </button>
             </div>
           </div>
-          <div className="hero-visual">
+          <Tilt className="hero-visual">
             <Lcd />
             <SerialTicker />
-          </div>
+          </Tilt>
         </div>
       </section>
 
@@ -86,7 +90,9 @@ export default function Home({ onStartDemo }: Props) {
         <div className="stats">
           {STATS.map((s) => (
             <div key={s.label} className="stat">
-              <div className="stat-value">{s.value}</div>
+              <div className="stat-value">
+                <CountUp to={s.to} decimals={s.decimals} suffix={s.suffix} />
+              </div>
               <div className="stat-label">{s.label}</div>
             </div>
           ))}
@@ -112,6 +118,16 @@ export default function Home({ onStartDemo }: Props) {
                 ))}
               </ul>
             </div>
+          </div>
+        </Reveal>
+      </section>
+
+      {/* ---------------- try a scan ---------------- */}
+      <section className="section band-green">
+        <Reveal>
+          <div className="wrap">
+            <h2>Try a scan</h2>
+            <ScanDemo />
           </div>
         </Reveal>
       </section>
@@ -148,8 +164,19 @@ export default function Home({ onStartDemo }: Props) {
         </Reveal>
       </section>
 
-      {/* ---------------- one scan ---------------- */}
+      {/* ---------------- counter playground ---------------- */}
       <section className="section">
+        <Reveal>
+          <div className="wrap">
+            <h2>Play with the counter</h2>
+            <p className="intro">The real 5-bit up/down counter logic. Watch which bits flip on each clock.</p>
+            <CounterPlayground />
+          </div>
+        </Reveal>
+      </section>
+
+      {/* ---------------- one scan ---------------- */}
+      <section className="section band-pink">
         <Reveal>
         <div className="wrap">
           <h2>One scan, five steps</h2>
