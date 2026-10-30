@@ -1,0 +1,777 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>FingerVault: How We Built the Web App</title>
+<style>
+  :root {
+    --wine: #680f1b; --wine-deep: #4a1822; --olive: #848059; --sage: #a6b38f;
+    --sage-soft: #e7ecdd; --blush: #ffd8d2; --blush-soft: #fff0ec; --cream: #fef8ea;
+    --sand: #eee6d3; --text: #2f1d1f; --muted: #6f6364;
+  }
+  @page {
+    size: A4; margin: 18mm 16mm 20mm;
+    @bottom-center { content: "FingerVault build report  ·  page " counter(page); font-family: Georgia, serif; font-size: 8.5pt; color: #8a7d7e; }
+  }
+  @page :first { @bottom-center { content: none; } }
+  * { box-sizing: border-box; }
+  body { font-family: Cambria, Georgia, 'Times New Roman', serif; font-size: 10.5pt; line-height: 1.5; color: var(--text); margin: 0; }
+  h1, h2, h3, h4 { font-family: Georgia, 'Times New Roman', serif; color: var(--wine); line-height: 1.2; }
+  h2 { font-size: 19pt; margin: 0 0 6px; padding-bottom: 6px; border-bottom: 3px solid var(--blush); break-after: avoid; }
+  h3 { font-size: 13pt; margin: 18px 0 6px; break-after: avoid; }
+  h4 { font-size: 11pt; margin: 12px 0 4px; color: var(--olive); break-after: avoid; }
+  p { margin: 0 0 8px; }
+  ul, ol { margin: 0 0 8px; padding-left: 20px; }
+  li { margin-bottom: 3px; }
+  code, .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9pt; background: var(--cream); padding: 0 3px; border-radius: 3px; }
+  pre { font-family: Consolas, 'Courier New', monospace; font-size: 8.6pt; background: var(--wine-deep); color: #f6eedc; padding: 10px 12px; border-radius: 8px; white-space: pre-wrap; break-inside: avoid; margin: 6px 0 10px; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 12px; font-size: 9.4pt; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  th { text-align: left; background: var(--wine); color: #fff; padding: 5px 7px; font-family: Georgia, serif; font-weight: normal; }
+  td { padding: 5px 7px; border-bottom: 1px solid var(--sand); vertical-align: top; }
+  tbody tr:nth-child(even) td { background: #fffaf2; }
+  .section { break-before: page; }
+  .muted { color: var(--muted); }
+  .note { background: var(--blush-soft); border-left: 4px solid var(--wine); padding: 8px 12px; border-radius: 6px; margin: 8px 0 12px; break-inside: avoid; }
+  .tip { background: var(--sage-soft); border-left: 4px solid var(--olive); padding: 8px 12px; border-radius: 6px; margin: 8px 0 12px; break-inside: avoid; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 8.5pt; font-family: Georgia, serif; }
+  .t { background: var(--blush); color: var(--wine-deep); }   /* Tanaya */
+  .c { background: var(--sage-soft); color: #3f4d2e; border: 1px solid var(--sage); }  /* Claude */
+  .both { background: var(--sand); color: var(--text); }
+
+  /* cover */
+  .cover { height: 255mm; display: flex; flex-direction: column; justify-content: space-between;
+    background: linear-gradient(150deg, var(--blush) 0%, var(--cream) 45%, var(--sage-soft) 100%);
+    border-radius: 14px; padding: 26mm 18mm 16mm; }
+  .cover h1 { font-size: 46pt; margin: 0; }
+  .cover h1 span { color: var(--olive); }
+  .cover .sub { font-size: 17pt; font-family: Georgia, serif; color: var(--wine-deep); margin-top: 6px; }
+  .cover .lead { font-size: 12pt; max-width: 135mm; margin-top: 18px; }
+  .cover table { width: auto; font-size: 10.5pt; }
+  .cover td { border: none; background: none !important; padding: 2px 14px 2px 0; }
+  .logo { width: 70px; height: 70px; margin-bottom: 16px; }
+
+  /* contents */
+  .toc { list-style: none; padding: 0; columns: 1; }
+  .toc li { display: flex; gap: 8px; padding: 5px 0; border-bottom: 1px dotted var(--sand); }
+  .toc b { color: var(--wine); width: 26px; }
+
+  /* flow diagram */
+  .flow { display: flex; align-items: stretch; gap: 0; margin: 10px 0 14px; break-inside: avoid; }
+  .flow .box { flex: 1; background: #fffdf7; border: 2px solid var(--wine); border-radius: 10px; padding: 8px; text-align: center; font-size: 9pt; }
+  .flow .box b { display: block; font-family: Georgia, serif; color: var(--wine); font-size: 10pt; }
+  .flow .box.g { border-color: var(--olive); } .flow .box.g b { color: var(--olive); }
+  .flow .arrow { align-self: center; padding: 0 4px; color: var(--wine); font-size: 15pt; }
+  .phase { break-inside: avoid; border: 1px solid var(--sand); border-radius: 10px; padding: 10px 14px 6px; margin: 10px 0; background: #fffdf9; }
+  .phase h3 { margin-top: 0; }
+  .who { margin: 4px 0 6px; }
+</style>
+</head>
+<body>
+
+<!-- ============================== COVER ============================== -->
+<div class="cover">
+  <div>
+    <svg class="logo" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#680f1b"/><g fill="none" stroke="#ffd8d2" stroke-width="3.2" stroke-linecap="round"><path d="M18 40c0-10 6-18 14-18s14 8 14 18"/><path d="M23 44c0-9 4-15 9-15s9 6 9 15"/><path d="M28 48c0-6 2-11 4-11s4 5 4 11"/><path d="M14 30c3-8 10-13 18-13s15 5 18 13"/></g></svg>
+    <h1>Finger<span>Vault</span></h1>
+    <div class="sub">How we built the web app</div>
+    <p class="lead">A complete record of the FingerVault frontend: the software we used, the LDAM concepts it shows, how every part works, and each step we took to build it, from the first plan to the finished website.</p>
+  </div>
+  <div>
+    <table>
+      <tr><td><b>Project</b></td><td>FingerVault (built on ArchBio-EMS: Architecture-modelled Biometric Employee Management System)</td></tr>
+      <tr><td><b>Part covered</b></td><td>The web app: live link, operations screens, and the project website</td></tr>
+      <tr><td><b>Team</b></td><td>Viral (hardware and firmware), Harshu (app shell and architecture screens), Tanaya (live link and operations screens), Shreenath</td></tr>
+      <tr><td><b>Built by</b></td><td>Tanaya, working with Claude Code (an AI coding assistant)</td></tr>
+      <tr><td><b>Built on</b></td><td>29 to 30 October 2026, 30 git commits on branches <code>feature/link-ops</code> and <code>feature/website</code></td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- ============================== CONTENTS ============================== -->
+<div class="section">
+  <h2>Contents</h2>
+  <ul class="toc">
+    <li><b>1</b> The project in one page</li>
+    <li><b>2</b> Who did what</li>
+    <li><b>3</b> Software and tools we used</li>
+    <li><b>4</b> How the app is put together</li>
+    <li><b>5</b> How the website talks to the Arduino</li>
+    <li><b>6</b> Every file, explained</li>
+    <li><b>7</b> LDAM concepts used: digital logic</li>
+    <li><b>8</b> LDAM concepts used: the 8086 / Pentium processor</li>
+    <li><b>9</b> Step by step: how we built it</li>
+    <li><b>10</b> Every commit, in order</li>
+    <li><b>11</b> Testing: what is checked and what is not</li>
+    <li><b>12</b> Design decisions and why</li>
+    <li><b>13</b> Using the app and giving the demo</li>
+    <li><b>14</b> Limits and next steps</li>
+    <li><b>15</b> Glossary: every short form</li>
+  </ul>
+  <div class="note"><b>A note on honesty.</b> The code in this project was written by Claude Code, an AI coding assistant (model: Claude Opus 5.5, running inside Visual Studio Code). Tanaya wrote the requirements, made every design decision, tested the app, found problems, and asked for each change. Section 2 and section 9 show exactly who did which part. If your college has rules about declaring AI help, include this note in your submission.</div>
+</div>
+
+<!-- ============================== 1. OVERVIEW ============================== -->
+<div class="section">
+  <h2>1. The project in one page</h2>
+  <p><b>FingerVault</b> is a fingerprint attendance system built on an <b>Arduino Uno</b>. What makes it unusual is that the Uno's firmware <b>pretends to be an Intel 8086 / Pentium processor</b>: it boots in real mode, switches to protected mode, uses privilege rings, a descriptor table, hardware interrupts and a dual pipeline. Alongside that it uses real digital-logic chips: a 74HC138 decoder, a 74HC153 multiplexer and a 5-bit up/down counter. So the project is both a working attendance system and a live demonstration of the LDAM syllabus.</p>
+
+  <h3>The parts of the whole system</h3>
+  <div class="flow">
+    <div class="box"><b>Fingerprint sensor</b>R307, stores prints, its touch pin raises an interrupt</div>
+    <div class="arrow">→</div>
+    <div class="box"><b>Arduino Uno</b>runs the emulated 8086 firmware, LCD, LEDs, buttons</div>
+    <div class="arrow">→</div>
+    <div class="box g"><b>USB cable</b>text messages at 115200 baud</div>
+    <div class="arrow">→</div>
+    <div class="box"><b>FingerVault web app</b>reads the messages and shows them live</div>
+  </div>
+  <p>There is <b>no server</b>. The Uno is the "backend", and the browser talks to it directly over USB using the <b>Web Serial</b> feature built into Chrome and Edge.</p>
+
+  <h3>What the web app does</h3>
+  <ul>
+    <li><b>Homepage:</b> explains the project, why it is needed, an interactive "Try a scan" pad, a slow slideshow, the concepts inside, a five-step timeline and the team.</li>
+    <li><b>See how it works:</b> four live screens. <b>Dashboard</b> (mode, ring, admin countdown, people inside, counters, last event, live feed), <b>Control</b> (send commands, register employees, simulate scans, raw serial log), <b>Employees</b> (table with nicknames), and <b>Attendance</b> (full log with filters, per-employee summary, Excel export).</li>
+    <li><b>Works without hardware:</b> a built-in "Dev replay" pretends to be the Uno, so every screen and button can be shown even though the hardware is not ready.</li>
+  </ul>
+
+  <h3>Size of the work</h3>
+  <table>
+    <thead><tr><th>Measure</th><th>Value</th></tr></thead>
+    <tbody>
+      <tr><td>Source files (TypeScript, CSS, HTML, fixture)</td><td>about 50 files, 4,130 lines</td></tr>
+      <tr><td>Automated tests</td><td>50 tests in 7 test files, all passing</td></tr>
+      <tr><td>Git commits</td><td>30 (one per finished step)</td></tr>
+      <tr><td>Firmware messages the parser understands</td><td>over 30 different kinds of line</td></tr>
+      <tr><td>Commands the app can send</td><td>16 (e v d c x p l and 1 to 9)</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ============================== 2. WHO DID WHAT ============================== -->
+<div class="section">
+  <h2>2. Who did what</h2>
+  <h3>The team split (from the original plan)</h3>
+  <table>
+    <thead><tr><th>Person</th><th>Responsible for</th></tr></thead>
+    <tbody>
+      <tr><td><b>Viral</b></td><td>Hardware wiring and the Arduino firmware (<code>ArchBio_EMS.ino</code>)</td></tr>
+      <tr><td><b>Harshu</b></td><td>App shell, theme, routing, a demo replay source, and the architecture screens (hardware twin, memory map / GDT, U/V pipeline, V86 terminal, POST timeline). Also wrote <code>src/arch/counter.ts</code>, the counter model we integrated.</td></tr>
+      <tr><td><b>Tanaya</b></td><td>The "link and operations" half: Web Serial connection, line parser, state store, command sender, and the Dashboard, Control, Employees and Attendance screens. Later also the project website, because the hardware was not ready.</td></tr>
+      <tr><td><b>Shreenath</b></td><td>Team member (role to be filled in)</td></tr>
+    </tbody>
+  </table>
+
+  <h3>How Tanaya and Claude Code worked together</h3>
+  <div class="two">
+    <div class="tip"><span class="pill t">Tanaya</span>
+      <ul style="margin-top:6px">
+        <li>Wrote the full project brief: team split, folder ownership, stack, screens, build order, "done when" checklist</li>
+        <li>Answered the planning questions (scaffolding, styling, firmware file)</li>
+        <li>Ran the app on localhost and tested every screen</li>
+        <li>Opened the exported CSV in Excel to check it</li>
+        <li>Chose all colours (forest painting, cloud painting, two colour palettes)</li>
+        <li>Chose the name FingerVault, the fonts direction, images, and every visual change</li>
+        <li>Decided what to remove (counter playground, tilt, Gray/BCD, jargon)</li>
+        <li>Asked the viva questions that shaped the explanations</li>
+        <li>Brought in a teammate's code (<code>counter.ts</code>)</li>
+      </ul>
+    </div>
+    <div class="tip"><span class="pill c">Claude Code</span>
+      <ul style="margin-top:6px">
+        <li>Read the blueprint and the firmware listing line by line</li>
+        <li>Proposed the plan, file list and shared types</li>
+        <li>Wrote all the code, tests and styling</li>
+        <li>Checked facts against the firmware (and flagged where its own fake firmware did not match)</li>
+        <li>Ran the type checker, tests and builds after every change</li>
+        <li>Committed each step to git with a clear message</li>
+        <li>Made the safe backup copy of the working app</li>
+        <li>Explained concepts (rings, interrupts, Gray, BCD, hex) for the viva</li>
+        <li>Wrote the guide in <code>docs/</code> and this report</li>
+      </ul>
+    </div>
+  </div>
+  <p class="muted">In section 9, each step is marked <span class="pill t">Tanaya</span>, <span class="pill c">Claude</span> or <span class="pill both">Both</span>.</p>
+</div>
+
+<!-- ============================== 3. SOFTWARE ============================== -->
+<div class="section">
+  <h2>3. Software and tools we used</h2>
+  <h3>Main building blocks (with exact versions)</h3>
+  <table>
+    <thead><tr><th style="width:22%">Tool</th><th style="width:11%">Version</th><th>What we used it for</th><th style="width:28%">Why this one</th></tr></thead>
+    <tbody>
+      <tr><td><b>Node.js</b></td><td>24.21.0</td><td>Runs the development tools (Vite, TypeScript, tests) on the laptop</td><td>Required by all modern web tooling</td></tr>
+      <tr><td><b>npm</b></td><td>11.19.0</td><td>Installs the libraries listed in <code>package.json</code></td><td>Comes with Node.js</td></tr>
+      <tr><td><b>React</b></td><td>18.3.1</td><td>Builds the user interface out of small components (Dashboard, Toast, Slider...)</td><td>Named in the brief; very common, easy to explain</td></tr>
+      <tr><td><b>TypeScript</b></td><td>5.7.3</td><td>JavaScript with types. Catches mistakes before running, e.g. a missing event case</td><td>Named in the brief; makes the event types safe</td></tr>
+      <tr><td><b>Vite</b></td><td>6.0.7</td><td>Development server on <code>localhost:5173</code> with instant reload, and the production build</td><td>Named in the brief; fast and simple</td></tr>
+      <tr><td><b>@vitejs/plugin-react</b></td><td>4.3.4</td><td>Lets Vite understand React's JSX syntax</td><td>Standard companion to Vite + React</td></tr>
+      <tr><td><b>Zustand</b></td><td>5.0.3</td><td>The single state store all screens read from; saves the log to localStorage</td><td>Named in the brief; much simpler than Redux</td></tr>
+      <tr><td><b>Vitest</b></td><td>2.1.8</td><td>Runs the 50 automated tests (<code>npm test</code>)</td><td>Works with Vite's config, no extra setup</td></tr>
+      <tr><td><b>@types/w3c-web-serial</b></td><td>1.0.7</td><td>TypeScript descriptions of the Web Serial API</td><td>So TypeScript knows <code>navigator.serial</code></td></tr>
+    </tbody>
+  </table>
+
+  <h3>Browser features (no installation needed)</h3>
+  <table>
+    <thead><tr><th style="width:26%">Feature</th><th>What it does in FingerVault</th></tr></thead>
+    <tbody>
+      <tr><td><b>Web Serial API</b></td><td>Opens the Uno's USB serial port at 115200 baud from a button click. Only in desktop Chrome and Edge, so the app shows a warning banner elsewhere.</td></tr>
+      <tr><td><b>TextDecoderStream / TextEncoder</b></td><td>Turn the bytes from the Uno into text, and our command characters back into bytes.</td></tr>
+      <tr><td><b>localStorage</b></td><td>Keeps the attendance log and nicknames after a page reload.</td></tr>
+      <tr><td><b>Blob + URL.createObjectURL</b></td><td>Creates the CSV file in the browser and downloads it.</td></tr>
+      <tr><td><b>IntersectionObserver</b></td><td>Notices when a section scrolls into view, to fade it in and start the count-up numbers.</td></tr>
+      <tr><td><b>matchMedia("prefers-reduced-motion")</b></td><td>Turns all animations off for people who asked their computer for less motion.</td></tr>
+      <tr><td><b>URL hash (#/ and #/demo)</b></td><td>Switches between the homepage and the demo page, so refresh and the Back button work.</td></tr>
+      <tr><td><b>CSS</b></td><td>Colour variables, grid and flexbox layouts, blend modes (to recolour images), keyframe animations, print-friendly layout.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Other tools</h3>
+  <table>
+    <thead><tr><th style="width:26%">Tool</th><th>Used for</th></tr></thead>
+    <tbody>
+      <tr><td><b>Visual Studio Code</b></td><td>The code editor the project was built in</td></tr>
+      <tr><td><b>Claude Code</b> (Claude Opus 5.5)</td><td>AI coding assistant inside VS Code that read the blueprint and wrote the code, tests and this report under Tanaya's direction</td></tr>
+      <tr><td><b>Git</b> + <b>GitHub</b></td><td>Version control: one commit per step, branches <code>feature/link-ops</code> and <code>feature/website</code>, tag <code>demo-v1</code>, a worktree for the backup copy. Remote: <code>github.com/Tana-38/FingerVault</code> (nothing pushed yet)</td></tr>
+      <tr><td><b>Git Bash</b> and <b>PowerShell</b></td><td>Terminals on Windows 11 for running commands</td></tr>
+      <tr><td><b>Google Chrome / Microsoft Edge</b></td><td>Running and testing the app (the only browsers with Web Serial); Edge also turned this report into a PDF</td></tr>
+      <tr><td><b>Microsoft Excel</b></td><td>Checking that the exported CSV opens correctly</td></tr>
+      <tr><td><b>Google Fonts</b></td><td>Playfair Display (headings) and Lora (body text), with Georgia as the offline fallback</td></tr>
+      <tr><td><b>curl</b></td><td>Quick checks that the local server was serving every file</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Firmware side (Viral's part, listed for completeness)</h3>
+  <table>
+    <thead><tr><th style="width:26%">Tool</th><th>Used for</th></tr></thead>
+    <tbody>
+      <tr><td><b>Arduino IDE</b></td><td>Compiling and uploading <code>ArchBio_EMS.ino</code> to the Uno</td></tr>
+      <tr><td><b>Adafruit Fingerprint Sensor Library</b></td><td>Talking to the R307 sensor</td></tr>
+      <tr><td><b>LiquidCrystal I2C</b> (Frank de Brabander)</td><td>Driving the 16x2 LCD over two wires</td></tr>
+      <tr><td><b>CH340 USB driver</b></td><td>Needed on Windows for clone Uno boards to appear as a COM port</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ============================== 4. ARCHITECTURE ============================== -->
+<div class="section">
+  <h2>4. How the app is put together</h2>
+  <h3>The data flow</h3>
+  <p>Every piece of information travels the same path. Each box is one file (or one group of files), and no box skips another:</p>
+  <div class="flow">
+    <div class="box"><b>Data source</b>WebSerialSource or DevReplaySource</div>
+    <div class="arrow">→</div>
+    <div class="box"><b>LineParser</b>one text line → one event</div>
+    <div class="arrow">→</div>
+    <div class="box"><b>applyEvent</b>how each event changes the state</div>
+    <div class="arrow">→</div>
+    <div class="box"><b>Store</b>Zustand, single source of truth</div>
+    <div class="arrow">→</div>
+    <div class="box g"><b>Screens</b>Dashboard, Control, Employees, Attendance</div>
+  </div>
+  <p>Commands go the other way: <b>button → commands.ts</b> (whitelist and safety checks) <b>→ connection.ts → data source → Uno</b>.</p>
+
+  <h3>The DataSource interface: one contract for every source</h3>
+  <pre>interface DataSource {
+  readonly name: string
+  connect(): Promise&lt;void&gt;
+  disconnect(): Promise&lt;void&gt;
+  send(text: string): Promise&lt;void&gt;
+  onLine(cb: (line: string) =&gt; void): void
+  onStatus(cb: (s: 'disconnected' | 'connecting' | 'connected' | 'error', msg?: string) =&gt; void): void
+}</pre>
+  <p>The screens never talk to a source directly. The real Uno (<code>WebSerialSource</code>), the fake Uno (<code>DevReplaySource</code>), Harshu's planned MockSource, and a possible future WebSocket bridge can all be swapped in without changing a single screen.</p>
+
+  <h3>Folder layout and ownership</h3>
+  <table>
+    <thead><tr><th style="width:24%">Folder</th><th>Contents</th><th style="width:18%">Owner</th></tr></thead>
+    <tbody>
+      <tr><td><code>src/types/</code></td><td>Shared types: DataSource, AppEvent, Employee, AttendanceRecord</td><td>Shared (agree with Harshu)</td></tr>
+      <tr><td><code>src/data/</code></td><td>Parser, store, sources, commands, connection glue</td><td>Tanaya</td></tr>
+      <tr><td><code>src/pages/</code></td><td>The four screens, small components, CSV and summary logic</td><td>Tanaya</td></tr>
+      <tr><td><code>src/site/</code></td><td>The website: homepage, demo page, slider, scan pad, LCD, images</td><td>Tanaya</td></tr>
+      <tr><td><code>src/arch/</code></td><td><code>counter.ts</code>: Gray, BCD, T flip-flop counter model</td><td>Teammate (integrated)</td></tr>
+      <tr><td><code>src/fixtures/</code></td><td><code>sample-session.txt</code>: example firmware output</td><td>Tanaya</td></tr>
+      <tr><td><code>public/</code></td><td>Logo icon and the two homepage images</td><td>Tanaya</td></tr>
+      <tr><td><code>docs/</code></td><td>Blueprint PDF, the link-and-operations guide, this report</td><td>Team</td></tr>
+    </tbody>
+  </table>
+
+  <h3>What the store holds (field names Harshu's screens can read)</h3>
+  <table>
+    <thead><tr><th style="width:32%">Field</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>connection</code>, <code>connectionMsg</code>, <code>sourceName</code></td><td>Link status and any error message</td></tr>
+      <tr><td><code>mode</code>, <code>cpl</code>, <code>protectedSeen</code></td><td>Real / protected / virtual-8086 mode, ring 0 or 3, and whether boot has finished (commands are blocked until then)</td></tr>
+      <tr><td><code>adminSecondsLeft</code></td><td>The admin countdown (15 seconds)</td></tr>
+      <tr><td><code>occupancy</code>, <code>grayCheckFailed</code></td><td>People inside (Q, 0 to 31), and the firmware's Gray self-check</td></tr>
+      <tr><td><code>irqCount</code>, <code>faultCount</code>, <code>ipc100</code></td><td>Scans, blocked actions, and instructions per cycle x 100</td></tr>
+      <tr><td><code>employees</code>, <code>nicknames</code>, <code>attendance</code></td><td>Employee table, names typed in the app, full event log</td></tr>
+      <tr><td><code>rawLines</code>, <code>postLog</code>, <code>gdtRows</code>, <code>v86Lines</code></td><td>Last 500 raw lines, start-up checks, descriptor table rows, last log dump</td></tr>
+      <tr><td><code>toast</code>, <code>pendingCommand</code>, <code>pendingEnrollName</code></td><td>Pop-up messages and commands waiting for a reply</td></tr>
+    </tbody>
+  </table>
+  <p>Only <code>attendance</code>, <code>nicknames</code> and a row counter are saved in the browser. Everything else comes fresh from the Uno each time it boots.</p>
+</div>
+
+<!-- ============================== 5. PROTOCOL ============================== -->
+<div class="section">
+  <h2>5. How the website talks to the Arduino</h2>
+  <h3>Reading: from bytes to events</h3>
+  <ol>
+    <li>The browser asks for a port (<code>navigator.serial.requestPort()</code>), which must happen from a button click.</li>
+    <li>The port opens at <b>115200 baud</b>, the same speed as <code>SERIAL_BAUD</code> in the firmware. Opening it <b>resets the Uno</b>, so its start-up sequence always replays. That is normal Arduino behaviour.</li>
+    <li>Bytes pass through a <b>TextDecoderStream</b> into text. Text arrives in random-sized pieces, so the <b>LineSplitter</b> keeps half a line until its newline arrives, and strips the <code>\r</code>.</li>
+    <li>Each complete line goes to the <b>LineParser</b>, which returns one event (or nothing for a blank line). Unknown lines become a <code>RawLine</code> event: the parser never crashes.</li>
+    <li><b>applyEvent</b> updates the store, and every screen showing that data redraws itself.</li>
+  </ol>
+
+  <h3>Examples: real firmware lines and what the app does with them</h3>
+  <table>
+    <thead><tr><th style="width:46%">Firmware line (exact text)</th><th>Event and effect in the app</th></tr></thead>
+    <tbody>
+      <tr><td><code>==== ArchBio-EMS : RESET -&gt; REAL MODE (CR0.PE=0) ====</code></td><td><b>BootStarted</b>: reset mode, ring, counters; keep the attendance log</td></tr>
+      <tr><td><code>[RM] POST2 strap 2C3..2C0 = 0xA</code></td><td><b>PostStep 2</b>: board ID read, OK only if 0xA</td></tr>
+      <tr><td><code>    4   23  100  0FF  E0  3   DATA RO</code></td><td><b>GdtRow</b>: a descriptor-table row (these rows have no tag, so the parser has a special "GDT" state)</td></tr>
+      <tr><td><code>[PM] CR0.PE=1, far JMP 0008:0000, STI -&gt; PROTECTED MODE</code></td><td><b>ModeChanged PM</b>: boot finished, commands are unlocked</td></tr>
+      <tr><td><code>[INT 0Ah] MATCH id=2 conf=87 -&gt; IN</code></td><td><b>AccessGranted</b>: employee 2 IN, a log row, the counter will change</td></tr>
+      <tr><td><code>[PM] admin: trap frame CS/DS patched -&gt; IRET to ring 0</code></td><td><b>AdminElevated</b>: ring 0, 15-second countdown</td></tr>
+      <tr><td><code>[EXC] #GP err=0x10 CPL=3 -&gt; privileged op blocked...</code></td><td><b>GpFault</b>: blocked action, a FAULT row, a red pop-up</td></tr>
+      <tr><td><code>[DLD] counter Q=1</code></td><td><b>CounterChanged</b>: people inside = 1</td></tr>
+      <tr><td><code>===== V86 TASK: LEGACY LOG DUMP ...</code> to <code>===== END V86 TASK =====</code></td><td>The parser enters a "V86" state; every line between is a <b>V86Line</b>. Employee rows, counters and pipeline numbers are pulled out of them.</td></tr>
+      <tr><td><code>[STAT] ...</code> and <code>[EMP] ...</code></td><td>Proposed new lines (asked from Viral). Understood if they appear; the app works without them.</td></tr>
+    </tbody>
+  </table>
+  <p>The parser has <b>three states</b>: <i>normal</i>, <i>gdt</i> (inside the descriptor table) and <i>v86</i> (inside a log dump). A reset line returns it to normal from any state, because the Uno can restart at any moment.</p>
+
+  <h3>Writing: the commands</h3>
+  <table>
+    <thead><tr><th style="width:10%">Key</th><th style="width:28%">Button</th><th>What the firmware does</th></tr></thead>
+    <tbody>
+      <tr><td><code>e</code></td><td>Enroll / Register employee</td><td>Stores a new fingerprint (two scans). Ring 0 only.</td></tr>
+      <tr><td><code>v</code></td><td>Next LCD view</td><td>Cycles the LCD's four views. Prints nothing back.</td></tr>
+      <tr><td><code>d</code></td><td>Log dump</td><td>Runs the Virtual-8086 task that prints employees, events and counters</td></tr>
+      <tr><td><code>c</code></td><td>Clear occupancy</td><td>Resets the counter to 0. Ring 0 only.</td></tr>
+      <tr><td><code>x</code></td><td>Wipe sensor DB</td><td>Deletes every fingerprint. Ring 0 only. The app makes you type WIPE first.</td></tr>
+      <tr><td><code>p</code></td><td>Toggle IRQ / polling</td><td>Switches between touch interrupt and checking the sensor repeatedly</td></tr>
+      <tr><td><code>l</code></td><td>Refresh employees</td><td>Proposed key; today the app falls back to <code>d</code> after 1.5 s</td></tr>
+      <tr><td><code>1</code>–<code>9</code></td><td>Simulate finger match</td><td>Acts as if that ID's finger matched (confidence 99). ID 1 is the admin.</td></tr>
+    </tbody>
+  </table>
+  <h4>Safety rules in commands.ts</h4>
+  <ul>
+    <li><b>Whitelist:</b> only the single characters above can ever be sent.</li>
+    <li><b>Boot gate:</b> nothing is sent until "PROTECTED MODE" has been seen. The Uno buffers up to 64 bytes during start-up and would run them later, so a stray <code>x</code> could fire long after the click.</li>
+    <li><b>WIPE confirmation:</b> checked in commands.ts itself, not only in the dialog.</li>
+    <li><b>Reply tracking:</b> the next meaningful event becomes the pop-up message. If nothing comes back in time, the app says "check the LCD", because some failures (like a failed enroll) only show on the LCD.</li>
+  </ul>
+</div>
+
+<!-- ============================== 6. FILES ============================== -->
+<div class="section">
+  <h2>6. Every file, explained</h2>
+  <table>
+    <thead><tr><th style="width:30%">File</th><th style="width:7%">Lines</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td colspan="3"><b>Shared types</b></td></tr>
+      <tr><td><code>types/DataSource.ts</code></td><td>19</td><td>The contract every data source follows</td></tr>
+      <tr><td><code>types/events.ts</code></td><td>73</td><td>AppEvent: one variant per kind of firmware line (about 25 kinds)</td></tr>
+      <tr><td><code>types/employee.ts</code></td><td>21</td><td>Employee and AttendanceRecord shapes; browser-only fields kept apart</td></tr>
+      <tr><td colspan="3"><b>Data layer</b></td></tr>
+      <tr><td><code>data/parser.ts</code></td><td>230</td><td>LineParser: a table of rules (regex + builder), three states, never throws</td></tr>
+      <tr><td><code>data/store.ts</code></td><td>371</td><td>Zustand store plus <code>applyEvent</code>, one case per event; saves log and nicknames</td></tr>
+      <tr><td><code>data/connection.ts</code></td><td>55</td><td>The only place source, parser and store meet; runs the 1-second admin clock</td></tr>
+      <tr><td><code>data/WebSerialSource.ts</code></td><td>180</td><td>Real USB serial; LineSplitter; port-busy, unplug and cancelled-chooser handling</td></tr>
+      <tr><td><code>data/DevReplaySource.ts</code></td><td>173</td><td>Fake Uno: replays the fixture, then answers commands like the firmware</td></tr>
+      <tr><td><code>data/commands.ts</code></td><td>131</td><td>Whitelist, boot gate, WIPE check, reply timeouts, Register employee</td></tr>
+      <tr><td><code>data/codes.ts</code></td><td>24</td><td>Bits of Q for the dashboard (uses the teammate's counter.ts)</td></tr>
+      <tr><td><code>data/describe.ts</code></td><td>45</td><td>Short text for pop-ups</td></tr>
+      <tr><td><code>arch/counter.ts</code></td><td>262</td><td>Teammate's model: Gray, BCD double-dabble with steps, T flip-flop counter, state table</td></tr>
+      <tr><td><code>fixtures/sample-session.txt</code></td><td>54</td><td>Example session written from the firmware's print strings</td></tr>
+      <tr><td colspan="3"><b>Operations screens</b></td></tr>
+      <tr><td><code>pages/Dashboard.tsx</code></td><td>115</td><td>Processor, people inside, counters, last event, live feed</td></tr>
+      <tr><td><code>pages/Control.tsx</code></td><td>112</td><td>Command buttons, Register employee form, 1–9 keypad, raw log</td></tr>
+      <tr><td><code>pages/Employees.tsx</code></td><td>92</td><td>Employee table with editable nicknames</td></tr>
+      <tr><td><code>pages/Attendance.tsx</code></td><td>165</td><td>Log table, type / employee / period filters, summary card, CSV, clear</td></tr>
+      <tr><td><code>pages/attendanceSummary.ts</code></td><td>68</td><td>Period start times; days present, check-ins, time inside, last seen</td></tr>
+      <tr><td><code>pages/csv.ts</code></td><td>45</td><td>Excel-safe CSV: BOM, CRLF, quoting, formula-injection guard</td></tr>
+      <tr><td><code>pages/format.ts</code></td><td>21</td><td>Time, date-time and duration formatting</td></tr>
+      <tr><td><code>pages/components/*</code></td><td>~170</td><td>ConnectionBar, BitBoxes, Toast, ConfirmDialog, RawLog</td></tr>
+      <tr><td colspan="3"><b>Website</b></td></tr>
+      <tr><td><code>App.tsx</code></td><td>67</td><td>Top bar with logo; Home and Demo pages; starts the replay for the demo</td></tr>
+      <tr><td><code>site/Home.tsx</code></td><td>209</td><td>Homepage sections; all text is in arrays at the top</td></tr>
+      <tr><td><code>site/Demo.tsx</code></td><td>48</td><td>The four screens as tabs, with the demo-mode banner</td></tr>
+      <tr><td><code>site/ScanDemo.tsx</code></td><td>121</td><td>"Try a scan" press-and-hold pad with the LCD and a plain explanation</td></tr>
+      <tr><td><code>site/Slider.tsx</code></td><td>46</td><td>Slow automatic slideshow, pauses on hover</td></tr>
+      <tr><td><code>site/SerialTicker.tsx</code> + <code>humanize.ts</code></td><td>102</td><td>"Live activity" box: firmware lines translated into everyday sentences</td></tr>
+      <tr><td><code>site/Lcd.tsx</code></td><td>36</td><td>16x2 LCD look-alike, same text as the firmware's status view</td></tr>
+      <tr><td><code>site/Duotone.tsx</code></td><td>26</td><td>Recolours an image into two theme colours with CSS blend modes</td></tr>
+      <tr><td><code>site/Reveal.tsx</code>, <code>CountUp.tsx</code>, <code>LogoMark.tsx</code></td><td>92</td><td>Fade-in on scroll, count-up numbers, fingerprint logo</td></tr>
+      <tr><td><code>theme.css</code></td><td>492</td><td>All styling; every colour is a variable at the top</td></tr>
+      <tr><td><code>index.html</code></td><td>21</td><td>Page shell, fonts, favicon</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ============================== 7. DLD CONCEPTS ============================== -->
+<div class="section">
+  <h2>7. LDAM concepts used: digital logic</h2>
+  <p>For each concept: what it is, how the firmware uses it, and where it appears in the web app.</p>
+  <table>
+    <thead><tr><th style="width:20%">Concept</th><th>What it is and how the project uses it</th><th style="width:25%">Where you see it in the app</th></tr></thead>
+    <tbody>
+      <tr><td><b>Number systems: binary and hexadecimal</b></td><td>Everything inside is binary. Hex is shorthand: each hex digit is exactly 4 bits, so selector <code>0x23</code> = <code>0010 0011</code>, which shows ring 3 (low 2 bits) and GDT entry 4.</td><td>People inside "In binary" bit boxes; hex in raw firmware lines</td></tr>
+      <tr><td><b>3-to-8 decoder (74HC138)</b></td><td>Three address inputs select one of eight outputs, each driving an LED: LCD bus, sensor bus, GRANT, DENY, UART, REAL, PROTECTED, #GP. The G1 enable is "strobed" low while A/B/C change, so no wrong LED glitches on.</td><td>Homepage "What's inside"</td></tr>
+      <tr><td><b>4-to-1 multiplexer (74HC153)</b></td><td>Two select lines choose one of four inputs. Section 1 reads four buttons through one Uno pin; section 2 reads a 4-bit board ID (must be 0xA) during the start-up test.</td><td>Start-up check "Read the board ID"; homepage</td></tr>
+      <tr><td><b>Synchronous up/down counter (5-bit)</b></td><td>Five T flip-flops share one clock, so all bits change together (no ripple delay). Equations: T0 = 1; UP: Ti = Q0·Q1·…·Q(i-1); DOWN: Ti = Q0'·Q1'·…·Q(i-1)'. Next state Q+ = Q XOR T. Counts people inside, 0 to 31.</td><td>Dashboard "People inside"; homepage slide; LCD "Q+="</td></tr>
+      <tr><td><b>ENABLE gating</b></td><td>The counter refuses to clock UP at 31 or DOWN at 0, so it never wraps around to a wrong value.</td><td>Verified in tests (all 32 states)</td></tr>
+      <tr><td><b>Flip-flop notation: Q and Q+</b></td><td>Q is a flip-flop's output (the current state); Q+ is its next state. The LCD shows Q+ because the counter ticks on the next clock edge.</td><td>Scan pad LCD and its key line</td></tr>
+      <tr><td><b>Gray code</b></td><td>Neighbouring values differ in one bit (7→8 is 00100→01100), so a value read mid-change is never wildly wrong. Used in encoders and FIFO pointers.</td><td>Removed from the screens to keep them simple; still in the firmware and counter.ts</td></tr>
+      <tr><td><b>BCD and double-dabble</b></td><td>Binary-Coded Decimal stores each decimal digit in 4 bits (27 → 0010 0111). Double-dabble converts with "shift, and add 3 to any digit ≥ 5", no division (the Uno has no divide instruction).</td><td>LCD confidence "C:092"; removed from the dashboard</td></tr>
+      <tr><td><b>Gray round-trip check</b></td><td>Converts Q to Gray and back; a mismatch would print "Gray check FAILED". A demonstration of the technique (it cannot fail in software).</td><td>Parser understands the message</td></tr>
+    </tbody>
+  </table>
+  <div class="tip"><b>For the viva:</b> Gray code and BCD are not needed for attendance itself. They are there to demonstrate the DLD code-conversion topics on live data. Gray code would matter if the counter were read from hardware, and BCD is how you drive a 7-segment display.</div>
+</div>
+
+<!-- ============================== 8. 8086 CONCEPTS ============================== -->
+<div class="section">
+  <h2>8. LDAM concepts used: the 8086 / Pentium processor</h2>
+  <table>
+    <thead><tr><th style="width:20%">Concept</th><th>What it is and how the project uses it</th><th style="width:25%">Where you see it in the app</th></tr></thead>
+    <tbody>
+      <tr><td><b>Real mode</b></td><td>The 8086 start-up mode: physical address = segment x 16 + offset, no protection. The firmware boots here and runs its start-up tests (POST 1 to 8).</td><td>Processor card "Real mode" during boot; "Live activity" box</td></tr>
+      <tr><td><b>Power-on self test and BIOS</b></td><td>Decoder walk, strap read, memory test, interrupt table, descriptor table, program copy, sensor check, employee rebuild.</td><td>postLog in the store; "Live activity" lines</td></tr>
+      <tr><td><b>Switching to protected mode</b></td><td>Set CR0.PE = 1, far-jump to selector 0008, load segment registers, enable interrupts (STI).</td><td>Processor card changes to "Protected mode"; commands unlock</td></tr>
+      <tr><td><b>Segmentation and memory map</b></td><td>768-byte emulated RAM split into IVT, GDT, CODE, DATA, STACK and LOG segments. Every access goes through a base/limit check.</td><td>Homepage key number "768 B"</td></tr>
+      <tr><td><b>Global Descriptor Table and selectors</b></td><td>Eight 8-byte descriptors (base, limit, privilege, read/write). Selector = (index &lt;&lt; 3) | RPL, e.g. 0x23 = entry 4, ring 3, read-only data.</td><td>gdtRows in the store (for Harshu's memory map screen)</td></tr>
+      <tr><td><b>Privilege rings 0 and 3</b></td><td>Ring 0 = kernel/admin, ring 3 = user. Rings 1 and 2 exist on x86 but real systems skip them (paging only knows user vs supervisor), and so does this firmware.</td><td>Processor card "Ring 0 (admin)" / "Ring 3 (user)"</td></tr>
+      <tr><td><b>CPL, RPL, DPL and the privilege check</b></td><td>Current, Requested and Descriptor Privilege Levels. Rule: max(CPL, RPL) ≤ DPL, otherwise a fault.</td><td>The blocked-action demo</td></tr>
+      <tr><td><b>General protection fault (#GP) and stack fault (#SS)</b></td><td>Enroll / Clear / Wipe from ring 3 try to load the ring-0 data selector 0x10, fail the check, and raise #GP (vector 0Dh).</td><td>"Blocked actions" counter, FAULT rows, red pop-up</td></tr>
+      <tr><td><b>Ring elevation through the trap frame</b></td><td>The admin finger's interrupt routine edits the saved CS/DS in the trap frame, so IRET returns into ring 0. After 15 s the task drops back to ring 3 (least privilege, like sudo).</td><td>Admin countdown; Setup flow</td></tr>
+      <tr><td><b>Hardware interrupts and the IVT</b></td><td>The sensor's touch pin raises INT0. At the next instruction boundary, if IF = 1, the CPU looks up vector 0Ah (10) in the Interrupt Vector Table, pushes FLAGS, CS, IP, DS, ES, runs the routine, then IRET. HLT sleeps until an interrupt.</td><td>"Fingerprint scans" counter; homepage timeline steps 1–2</td></tr>
+      <tr><td><b>Virtual-8086 mode and I/O trapping</b></td><td>A "legacy" program reads data with real-mode addressing while the CPU stays protected. Every OUT to COM1 (3F8h) traps to a ring-0 monitor that does the write and counts traps.</td><td>Log dump button; Processor card shows Virtual-8086 during it</td></tr>
+      <tr><td><b>Pentium U/V dual pipeline</b></td><td>The main loop is bytecode. Two instructions issue together unless there is a structural, RAW or WAW hazard. LCD + TIMER share a bus, so they cannot pair: 8 instructions in 6 cycles.</td><td>"Pipeline efficiency: 1.33 instructions per cycle"</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Software-engineering ideas used in the app</h3>
+  <ul>
+    <li><b>State machine:</b> the parser's three states (normal, gdt, v86).</li>
+    <li><b>Pure functions:</b> <code>applyEvent</code>, <code>summarizeEmployee</code> and the CSV builder take input and return output with no side effects, which is why they are easy to test.</li>
+    <li><b>Interface / dependency inversion:</b> the screens depend on the DataSource interface, not on Web Serial.</li>
+    <li><b>Defensive input handling:</b> unknown lines never crash the parser; only whitelisted commands can be sent.</li>
+    <li><b>Single source of truth:</b> one store; every screen reads from it.</li>
+  </ul>
+</div>
+
+<!-- ============================== 9. STEPS ============================== -->
+<div class="section">
+  <h2>9. Step by step: how we built it</h2>
+
+  <div class="phase">
+    <h3>Phase 0: Planning (29 October)</h3>
+    <div class="who"><span class="pill t">Tanaya</span> wrote a detailed brief: the team split, folder ownership to avoid merge conflicts with Harshu, the stack (React, Vite, TypeScript, Zustand), the DataSource interface, every firmware line the parser must recognise, the store fields, command rules, the four screens, the build order, and a "done when" checklist. It asked for a plan first, with no code.</div>
+    <div class="who"><span class="pill c">Claude</span> found the repository completely empty (no commits, empty GitHub remote) and the blueprint in a neighbouring folder, <code>C:\Tanaya\LDAM\CP</code>. The firmware existed only as Appendix B of the blueprint, so every <code>Serial.print</code> string was read from there. The plan listed 12 facts from the real firmware that changed the brief, for example:</div>
+    <ul>
+      <li>GDT rows have no tag, so the parser needs a second special state.</li>
+      <li>The <code>v</code> key and a failed enroll print nothing on serial, so pop-ups need a timeout.</li>
+      <li>Keys sent during boot are queued and run later, not ignored.</li>
+      <li>Every boot rebuilds employees with zero entries and Q = 0.</li>
+    </ul>
+    <div class="who"><span class="pill t">Tanaya</span> answered: there is no separate .ino file, go ahead and create the project, and leave styling plain for now.</div>
+  </div>
+
+  <div class="phase">
+    <h3>Phase 1: The core app (30 October, 00:06 to 00:36, 11 commits)</h3>
+    <div class="who"><span class="pill c">Claude</span> built it in the order from the brief, committing and explaining each step:</div>
+    <ol>
+      <li><b>Scaffold:</b> Vite + React + TypeScript project, branch <code>feature/link-ops</code>, blueprint copied into <code>docs/</code>.</li>
+      <li><b>Shared types:</b> DataSource, AppEvent, Employee, AttendanceRecord.</li>
+      <li><b>Parser, fixture and tests:</b> a hand-written sample session (boot, staff IN, staff OUT, ring-3 #GP, admin scan, V86 dump, NO MATCH); 18 tests.</li>
+      <li><b>Store:</b> <code>applyEvent</code> as a pure function; Gray and BCD copied from the firmware; tests.</li>
+      <li><b>DevReplaySource and connection glue:</b> replay plus a small fake firmware.</li>
+      <li><b>WebSerialSource:</b> LineSplitter, port-busy message ("close the Arduino IDE Serial Monitor"), unplug handling.</li>
+      <li><b>Command sender:</b> whitelist, boot gate, WIPE confirmation, reply pop-ups.</li>
+      <li><b>Dashboard</b>, 9. <b>Control Panel</b>, 10. <b>Employees</b>, 11. <b>Attendance with CSV export</b>.</li>
+    </ol>
+  </div>
+
+  <div class="phase">
+    <h3>Phase 2: First run, testing and fixes</h3>
+    <div class="who"><span class="pill t">Tanaya</span> asked to run it on localhost, sent a screenshot of the dashboard, then exported the CSV and opened it in Excel. All 7 rows and columns were correct; the "########" in the Time column was only Excel's column width (Excel had recognised real dates).</div>
+    <div class="who"><span class="pill c">Claude</span> fixed two problems found along the way:</div>
+    <ul>
+      <li>Keys pressed during the replay were dropped. They are now queued, like the real Uno.</li>
+      <li>A port picked after pressing Disconnect stayed open and locked. Spotted from the screenshot's "connecting" status.</li>
+    </ul>
+    <div class="who">It also wrote the file-by-file guide <code>docs/link-and-operations.md</code>.</div>
+  </div>
+
+  <div class="phase">
+    <h3>Phase 3: Integrating a teammate's code</h3>
+    <div class="who"><span class="pill t">Tanaya</span> brought in <code>counter.ts</code> and its README from a teammate.</div>
+    <div class="who"><span class="pill c">Claude</span> placed it unchanged in <code>src/arch/</code> and made <code>codes.ts</code> use it, so there is one implementation. It wrote tests that compare it with literal copies of the firmware functions:</div>
+    <ul>
+      <li>BCD for every value 0 to 9999.</li>
+      <li>The counter's next state for all 32 states, UP and DOWN.</li>
+      <li>ENABLE gating exactly at 0 and 31.</li>
+    </ul>
+    <div class="who">The file's "verify the width" note was then updated, at Tanaya's request, to say the width is confirmed.</div>
+  </div>
+
+  <div class="phase">
+    <h3>Phase 4: Names, connection help and usage guide</h3>
+    <div class="who"><span class="pill t">Tanaya</span> asked where employee names come from.</div>
+    <div class="who"><span class="pill c">Claude</span> explained that the firmware only knows "EMP04", then built <b>Register employee</b>: type a name, click Enroll, and the name is saved for whatever ID the firmware assigns. If the enroll fails, the name is forgotten, so it can never attach to the wrong person.</div>
+    <div class="who">It also explained how to connect the hardware, with a troubleshooting table, and wrote a button-by-button usage guide.</div>
+  </div>
+
+  <div class="phase">
+    <h3>Phase 5: First colour themes</h3>
+    <div class="who"><span class="pill t">Tanaya</span> shared a forest painting as inspiration, then asked for lighter colours, the new name <b>FingerVault</b>, and lighter dark greens.</div>
+    <div class="who"><span class="pill c">Claude</span> built a forest palette with all colours as CSS variables, lightened it twice, and renamed the app. The firmware's own "ArchBio-EMS" text and the browser storage key were kept, so the parser and saved data still work.</div>
+  </div>
+
+  <div class="phase">
+    <h3>Phase 6: The website (the hardware was not ready)</h3>
+    <div class="who"><span class="pill t">Tanaya</span> explained there was no hardware, so only the frontend could be shown. The request was a homepage describing the project, a "see how it works" page, colours from a cloud painting with a light background and navy accents, and a guarantee the working version would stay safe.</div>
+    <div class="who"><span class="pill c">Claude</span> first tagged the working version <code>demo-v1</code>, checked it out into a separate folder (<code>FingerVault-safe</code>) and ran it on <code>localhost:5174</code>, so it could always be shown. Then it built the website on a new branch, <code>feature/website</code>.</div>
+    <p>Then, change by change, at Tanaya's direction:</p>
+    <ul>
+      <li><b>Palette and layout:</b> wine, olive, sage, blush and cream. Leftover cards centred. Shreenath added. Footer and hero label removed. Sage LCD.</li>
+      <li><b>Style:</b> classic serif fonts (Playfair Display, Lora), much less text, a slow slider, pink and green bands.</li>
+      <li><b>Polish:</b> logo and favicon, a "live activity" box, key numbers, a horizontal timeline, fade-in on scroll.</li>
+      <li><b>Why section:</b> "Why FingerVault?" with two images recoloured to the theme by CSS blend modes.</li>
+      <li><b>Interactions:</b> the press-and-hold scan pad, count-up numbers, and flip/pop/slide animations on the dashboard.</li>
+      <li><b>Removed after review:</b> a counter playground and a hero tilt. The scan result became a bold ACCESS GRANTED / DENIED banner.</li>
+      <li><b>Plain language:</b> Gray and BCD removed from the dashboard; the cards rewritten in plain words; "V86 dump" renamed "Log dump"; both boxes under the LCDs turned into everyday sentences.</li>
+      <li><b>Setup flow fix:</b> while explaining setup mode, Claude found that its own fake firmware handled Wipe and the first enroll differently from the real firmware, and fixed it.</li>
+      <li><b>Attendance history:</b> a period filter (today, 7 days, 30 days, all) and a per-employee summary (days present, check-ins, time inside, last seen), with tests.</li>
+    </ul>
+  </div>
+
+  <div class="phase">
+    <h3>Phase 7: Questions for the viva and this report</h3>
+    <div class="who"><span class="pill t">Tanaya</span> asked about rings 0 and 3, the 15-second admin session, setup mode, Gray code, BCD, Q, vector 0Ah, hexadecimal, and every short form. The answers are folded into sections 7, 8 and 15 of this report.</div>
+    <div class="who"><span class="pill c">Claude</span> wrote this report as an HTML page and printed it to PDF with Microsoft Edge.</div>
+  </div>
+</div>
+
+<!-- ============================== 10. COMMITS ============================== -->
+<div class="section">
+  <h2>10. Every commit, in order</h2>
+  <p class="muted">All on 30 October 2026. Commits 1–19 are on <code>feature/link-ops</code> (19 = tag <code>demo-v1</code>, the safe backup); 20–30 are on <code>feature/website</code>.</p>
+  <table>
+    <thead><tr><th style="width:5%">#</th><th style="width:11%">ID</th><th>What changed</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td><code>9e1d53d</code></td><td>Scaffold Vite + React + TS app with placeholder tabs</td></tr>
+      <tr><td>2</td><td><code>73cb437</code></td><td>Shared types: DataSource, AppEvent, Employee, AttendanceRecord</td></tr>
+      <tr><td>3</td><td><code>d196fb0</code></td><td>LineParser, sample-session fixture and parser tests</td></tr>
+      <tr><td>4</td><td><code>e0bdec0</code></td><td>Zustand store with pure applyEvent, code conversions and tests</td></tr>
+      <tr><td>5</td><td><code>b97d05f</code></td><td>DevReplaySource (fixture replay + fake firmware) and connection glue</td></tr>
+      <tr><td>6</td><td><code>0664cac</code></td><td>WebSerialSource with line splitting, unplug and port-busy handling</td></tr>
+      <tr><td>7</td><td><code>b515749</code></td><td>Whitelisted command sender with boot gating, WIPE confirm and reply toasts</td></tr>
+      <tr><td>8</td><td><code>f223b58</code></td><td>Live Dashboard</td></tr>
+      <tr><td>9</td><td><code>f71c89b</code></td><td>Control Panel with keypad, WIPE dialog and raw serial log</td></tr>
+      <tr><td>10</td><td><code>e0f147d</code></td><td>Employees page with editable nicknames and refresh</td></tr>
+      <tr><td>11</td><td><code>7dad33f</code></td><td>Attendance Log with filters, Excel-safe CSV export and clear</td></tr>
+      <tr><td>12</td><td><code>afddbd7</code></td><td>Queue keys sent during Dev replay; link-and-operations guide</td></tr>
+      <tr><td>13</td><td><code>1a93d5a</code></td><td>Integrate the teammate's counter.ts</td></tr>
+      <tr><td>14</td><td><code>f5a19dc</code></td><td>counter.ts: width note marked as verified</td></tr>
+      <tr><td>15</td><td><code>681bb06</code></td><td>Close a port picked after Disconnect was pressed</td></tr>
+      <tr><td>16</td><td><code>1e2ebb6</code></td><td>Register employee</td></tr>
+      <tr><td>17</td><td><code>0e9b538</code></td><td>Forest colour theme and app header</td></tr>
+      <tr><td>18</td><td><code>6d7cafb</code></td><td>Lighter palette; rename to FingerVault</td></tr>
+      <tr><td>19</td><td><code>2b6b95d</code></td><td>Lighter dark greens (tag <code>demo-v1</code>)</td></tr>
+      <tr><td>20</td><td><code>c04a1e2</code></td><td>Website: homepage, See how it works, painted-sky theme</td></tr>
+      <tr><td>21</td><td><code>474b7e2</code></td><td>Wine/olive/sage/blush palette, centred cards, Shreenath, sage LCD</td></tr>
+      <tr><td>22</td><td><code>b7c230c</code></td><td>Classic fonts, shorter homepage, slow slider, colour bands</td></tr>
+      <tr><td>23</td><td><code>2a42d48</code></td><td>Logo, live activity box, key numbers, timeline, scroll reveal</td></tr>
+      <tr><td>24</td><td><code>ed4d0f0</code></td><td>"Why FingerVault?" and recoloured images</td></tr>
+      <tr><td>25</td><td><code>3bf4b0d</code></td><td>Fake firmware matches the real admin timer on wipe and first enroll</td></tr>
+      <tr><td>26</td><td><code>0c88cae</code></td><td>Scan pad, counter playground, count-up, tilt, dashboard animations</td></tr>
+      <tr><td>27</td><td><code>fd852a5</code></td><td>Remove playground and tilt; bold result banner</td></tr>
+      <tr><td>28</td><td><code>2415e0e</code></td><td>Plain-language dashboard; "Log dump"</td></tr>
+      <tr><td>29</td><td><code>ce0c90a</code></td><td>Plain-language scan explanation and live activity</td></tr>
+      <tr><td>30</td><td><code>6632e36</code></td><td>Attendance period filter and per-employee summary</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ============================== 11. TESTING ============================== -->
+<div class="section">
+  <h2>11. Testing: what is checked and what is not</h2>
+  <h3>Automated tests (run with <code>npm test</code>)</h3>
+  <table>
+    <thead><tr><th style="width:30%">Test file</th><th style="width:8%">Tests</th><th>What it proves</th></tr></thead>
+    <tbody>
+      <tr><td><code>parser.test.ts</code></td><td>18</td><td>Every event in the fixture is recognised; GDT and V86 states work; junk never crashes it; <code>\r</code> stripped; a reset mid-dump starts a fresh boot; the proposed [STAT]/[EMP] lines</td></tr>
+      <tr><td><code>store.test.ts</code></td><td>12</td><td>The whole fixture produces the right final state; a second boot keeps the log; admin countdown; setup session; pop-ups; Register employee saves or forgets the name</td></tr>
+      <tr><td><code>codes.test.ts</code></td><td>6</td><td>Teammate's counter.ts equals the firmware for BCD 0–9999, all 32 counter states up and down, ENABLE gating, Gray</td></tr>
+      <tr><td><code>attendanceSummary.test.ts</code></td><td>6</td><td>Days present, check-ins, time inside, open visits, period start times</td></tr>
+      <tr><td><code>csv.test.ts</code></td><td>3</td><td>BOM, header, CRLF, quoting of commas and quotes, formula guard</td></tr>
+      <tr><td><code>WebSerialSource.test.ts</code></td><td>3</td><td>Lines split across chunks are joined; blank lines; runaway lines flushed</td></tr>
+      <tr><td><code>commands.test.ts</code></td><td>2</td><td>Only e v d c x p l and 1–9 are allowed</td></tr>
+      <tr><td colspan="2"><b>Total: 50 tests, all passing</b></td><td>Plus the TypeScript checker and a production build after every change</td></tr>
+    </tbody>
+  </table>
+  <h3>Checked by hand</h3>
+  <ul>
+    <li>Dashboard after a full replay (Tanaya's screenshot): every event correct.</li>
+    <li>CSV opened in Excel (Tanaya): correct rows and columns.</li>
+    <li>Scan pad result on the homepage (Tanaya's screenshot).</li>
+  </ul>
+  <div class="note"><b>Not yet tested:</b> a real Arduino. The firmware has never been compiled, and the fixture was written from the firmware listing, not recorded from a board. Once the hardware works, copy a real session from the Control tab's raw log into <code>src/fixtures/sample-session.txt</code> and run <code>npm test</code>. Many of the later visual changes were built and type-checked but only seen by Tanaya, not by Claude.</div>
+</div>
+
+<!-- ============================== 12. DECISIONS ============================== -->
+<div class="section">
+  <h2>12. Design decisions and why</h2>
+  <table>
+    <thead><tr><th style="width:32%">Decision</th><th>Reason</th></tr></thead>
+    <tbody>
+      <tr><td>Parser built from the real firmware strings</td><td>Guessed formats would break on real output; the brief asked for this explicitly</td></tr>
+      <tr><td>One event per line, a table of regex rules</td><td>Easy to explain: point at any firmware line and show its rule</td></tr>
+      <tr><td><code>applyEvent</code> as a pure function</td><td>All "what does this mean" logic in one place, testable without React</td></tr>
+      <tr><td>Commands blocked until PROTECTED MODE</td><td>The Uno queues bytes during boot and would run them seconds later</td></tr>
+      <tr><td>WIPE must be typed</td><td>Deleting every fingerprint cannot be undone</td></tr>
+      <tr><td>Browser time on log rows</td><td>The firmware only knows seconds since power-on</td></tr>
+      <tr><td>Nicknames stored separately</td><td>Reboots and dumps never overwrite names typed by users</td></tr>
+      <tr><td>CSV with BOM, CRLF and a formula guard</td><td>Opens cleanly in Excel; a nickname like "=1+1" cannot run as a formula</td></tr>
+      <tr><td>Dev replay that answers commands</td><td>The whole app can be shown with no hardware</td></tr>
+      <tr><td>Safe copy on port 5174</td><td>A working version is always available during the demo</td></tr>
+      <tr><td>Colours as CSS variables</td><td>The whole theme changes in one place</td></tr>
+      <tr><td>Images recoloured by CSS, not edited</td><td>Originals stay untouched; colours follow the theme</td></tr>
+      <tr><td>Reduced-motion support</td><td>Accessibility: animations switch off for people who need that</td></tr>
+      <tr><td>Plain language on screens</td><td>Visitors and examiners understand it; technical text stays in the raw log</td></tr>
+      <tr><td>Honest wording ("built from the firmware's messages", "match score")</td><td>The fixture is not a real recording; the sensor's confidence is not a percentage</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ============================== 13. USING ============================== -->
+<div class="section">
+  <h2>13. Using the app and giving the demo</h2>
+  <h3>Starting it</h3>
+  <pre>cd C:\Tanaya\LDAM\FingerVault
+npm install        (first time only)
+npm run dev        then open http://localhost:5173 in Chrome or Edge
+npm test           runs all 50 tests</pre>
+  <h3>The safe backup</h3>
+  <pre>cd C:\Tanaya\LDAM\FingerVault-safe
+npx vite --port 5174       then open http://localhost:5174</pre>
+  <h3>Connecting the real Uno (when the hardware is ready)</h3>
+  <ol>
+    <li>Viral uploads the firmware with the Arduino IDE.</li>
+    <li>Close the Arduino IDE Serial Monitor (only one program can use the port).</li>
+    <li>Open See how it works, click <b>Disconnect</b> (to stop the replay), then <b>Connect Uno</b> and choose the port (e.g. "USB-SERIAL CH340 (COM5)").</li>
+    <li>The Uno restarts and runs its checks (about 5 seconds). Scans then appear in well under a second.</li>
+  </ol>
+  <h3>A three-minute demo script</h3>
+  <ol>
+    <li>Homepage: "Why FingerVault?", then press and hold the scan pad.</li>
+    <li>Click <b>See how it works</b>: the replay boots in real mode, then protected mode, ring 3.</li>
+    <li>Control → keypad <b>2</b>: staff IN, people inside goes up.</li>
+    <li>Control → <b>Clear occupancy</b>: blocked with a protection fault (ring 3).</li>
+    <li>Keypad <b>1 (admin)</b>: ring 0 for 15 seconds; Clear now works.</li>
+    <li><b>Log dump</b>: the Virtual-8086 task; pipeline efficiency appears.</li>
+    <li>Attendance: choose an employee and "Last 30 days", then <b>Export CSV</b>.</li>
+  </ol>
+  <div class="tip">Before presenting, press <b>Clear log</b> on the Attendance tab: every replay adds rows to the saved log.</div>
+</div>
+
+<!-- ============================== 14. LIMITS ============================== -->
+<div class="section">
+  <h2>14. Limits and next steps</h2>
+  <h3>Known limits</h3>
+  <ul>
+    <li><b>No hardware test yet.</b> The firmware has never been compiled; parser patterns may need small fixes against real output.</li>
+    <li><b>History lives in one browser.</b> The Uno does not store the log; only scans received while the website was open, on that computer, are kept (up to 5,000 rows).</li>
+    <li><b>Names are not on the device.</b> The LCD and log dump still show "EMP04"; storing names on the Uno would need a firmware change and EEPROM.</li>
+    <li><b>Time inside</b> only counts finished IN → OUT visits.</li>
+    <li><b>Images</b> on the homepage came from the internet: credit or replace them if the site is published.</li>
+    <li><b>Nothing is pushed to GitHub yet;</b> Harshu has not reviewed the shared types.</li>
+  </ul>
+  <h3>Next steps</h3>
+  <ol>
+    <li>Viral compiles and flashes the firmware; connect and record a real session as the new fixture.</li>
+    <li>Push the branches and open a pull request so Harshu can review the shared types and store fields.</li>
+    <li>Ask Viral for the proposed <code>[STAT]</code> and <code>[EMP]</code> lines and the <code>l</code> key.</li>
+    <li>Fill in Shreenath's role on the homepage.</li>
+    <li>Optional: export/import nicknames between laptops; names stored on the Uno.</li>
+  </ol>
+</div>
+
+<!-- ============================== 15. GLOSSARY ============================== -->
+<div class="section">
+  <h2>15. Glossary: every short form</h2>
+  <div class="two">
+  <table>
+    <thead><tr><th style="width:30%">Short</th><th>Full form</th></tr></thead>
+    <tbody>
+      <tr><td>EMS</td><td>Employee Management System</td></tr>
+      <tr><td>ArchBio</td><td>Architecture-modelled Biometric</td></tr>
+      <tr><td>LDAM</td><td>The course these concepts come from</td></tr>
+      <tr><td>DLD</td><td>Digital Logic Design</td></tr>
+      <tr><td>LCD / LED</td><td>Liquid Crystal Display / Light-Emitting Diode</td></tr>
+      <tr><td>USB</td><td>Universal Serial Bus</td></tr>
+      <tr><td>I2C</td><td>Inter-Integrated Circuit</td></tr>
+      <tr><td>UART</td><td>Universal Asynchronous Receiver-Transmitter</td></tr>
+      <tr><td>COM1</td><td>Communication port 1 (address 3F8h)</td></tr>
+      <tr><td>IC</td><td>Integrated Circuit</td></tr>
+      <tr><td>74HC</td><td>74-series, High-speed CMOS</td></tr>
+      <tr><td>CMOS</td><td>Complementary Metal-Oxide-Semiconductor</td></tr>
+      <tr><td>MUX</td><td>Multiplexer</td></tr>
+      <tr><td>BIN / BCD</td><td>Binary / Binary-Coded Decimal</td></tr>
+      <tr><td>T flip-flop</td><td>Toggle flip-flop</td></tr>
+      <tr><td>Q / Q+</td><td>Flip-flop output / its next value</td></tr>
+      <tr><td>MR</td><td>Master Reset</td></tr>
+      <tr><td>FP / DB / ID</td><td>Fingerprint / Database / Identifier</td></tr>
+      <tr><td>CSV</td><td>Comma-Separated Values</td></tr>
+      <tr><td>CPU / RAM</td><td>Central Processing Unit / Random Access Memory</td></tr>
+      <tr><td>BIOS</td><td>Basic Input/Output System</td></tr>
+      <tr><td>POST</td><td>Power-On Self-Test</td></tr>
+      <tr><td>API / UI</td><td>Application Programming Interface / User Interface</td></tr>
+      <tr><td>HTML / CSS</td><td>HyperText Markup Language / Cascading Style Sheets</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th style="width:30%">Short</th><th>Full form</th></tr></thead>
+    <tbody>
+      <tr><td>RM / PM / VM</td><td>Real / Protected / Virtual-8086 Mode</td></tr>
+      <tr><td>V86</td><td>Virtual-8086</td></tr>
+      <tr><td>CPL / RPL / DPL</td><td>Current / Requested / Descriptor Privilege Level</td></tr>
+      <tr><td>EPL</td><td>Effective Privilege Level</td></tr>
+      <tr><td>GDT / GDTR</td><td>Global Descriptor Table / its register</td></tr>
+      <tr><td>IVT / IDT</td><td>Interrupt Vector / Descriptor Table</td></tr>
+      <tr><td>CR0 / PE</td><td>Control Register 0 / Protection Enable</td></tr>
+      <tr><td>CS / DS / SS / ES</td><td>Code / Data / Stack / Extra Segment</td></tr>
+      <tr><td>IP / SP</td><td>Instruction / Stack Pointer</td></tr>
+      <tr><td>IF</td><td>Interrupt Flag</td></tr>
+      <tr><td>STI / CLI</td><td>Set / Clear Interrupt flag</td></tr>
+      <tr><td>IRET / HLT / JMP</td><td>Interrupt Return / Halt / Jump</td></tr>
+      <tr><td>#GP / #SS</td><td>General Protection / Stack-Segment fault</td></tr>
+      <tr><td>INT / INT0</td><td>Interrupt / External Interrupt 0</td></tr>
+      <tr><td>IRQ / ISR</td><td>Interrupt Request / Interrupt Service Routine</td></tr>
+      <tr><td>RAW / WAW</td><td>Read After Write / Write After Write</td></tr>
+      <tr><td>IPC</td><td>Instructions Per Cycle</td></tr>
+      <tr><td>U / V pipes</td><td>The Pentium's two pipelines (names)</td></tr>
+      <tr><td>RO / RW</td><td>Read-Only / Read-Write</td></tr>
+      <tr><td>seg / off / sel</td><td>Segment / Offset / Selector</td></tr>
+      <tr><td>0Ah, 0x10</td><td>Hexadecimal numbers (h suffix, 0x prefix)</td></tr>
+      <tr><td>conf / OCC</td><td>Confidence / Occupancy</td></tr>
+      <tr><td>[RM] [PM] [INT] [EXC] [SYS] [DLD] [CFG]</td><td>Message tags: Real Mode, Protected Mode, Interrupt, Exception, System, Digital Logic, Configuration</td></tr>
+      <tr><td>AVR / ATmega328P</td><td>Atmel's microcontroller family / the Uno's chip</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="muted" style="margin-top:14px">End of report. Source of this document: written from the project's git history, code and blueprint on 30 October 2026.</p>
+</div>
+
+</body>
+</html>
