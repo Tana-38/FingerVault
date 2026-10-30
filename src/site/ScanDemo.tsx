@@ -13,6 +13,7 @@ interface Result {
   lcd1: string
   lcd2: string
   serial: string
+  headline: string // the big bold message, e.g. "EMP02 is IN"
 }
 
 /** Format like the firmware's LCD line 2: "C:087 Q+=03" */
@@ -23,7 +24,7 @@ function pad(n: number, w: number) {
 export default function ScanDemo() {
   const [state, setState] = useState<State>('idle')
   const [inside, setInside] = useState<number[]>([]) // IDs currently inside
-  const [result, setResult] = useState<Result>({ lcd1: 'PM R3 INSIDE:00', lcd2: 'Place finger...', serial: '' })
+  const [result, setResult] = useState<Result>({ lcd1: 'PM R3 INSIDE:00', lcd2: 'Place finger...', serial: '', headline: '' })
   const timer = useRef<number | null>(null)
 
   function startHold() {
@@ -43,7 +44,12 @@ export default function ScanDemo() {
     // About 1 scan in 6 doesn't match, like a badly placed finger.
     if (Math.random() < 1 / 6) {
       setState('denied')
-      setResult({ lcd1: 'ACCESS DENIED', lcd2: 'No match in DB', serial: '[INT 0Ah] NO MATCH -> DENY' })
+      setResult({
+        lcd1: 'ACCESS DENIED',
+        lcd2: 'No match in DB',
+        serial: '[INT 0Ah] NO MATCH -> DENY',
+        headline: 'Fingerprint not recognised',
+      })
       return
     }
     const id = 2 + Math.floor(Math.random() * 4) // ID 2..5
@@ -56,6 +62,7 @@ export default function ScanDemo() {
       lcd1: `${NAMES[id]} ${goingIn ? 'IN ' : 'OUT'} OK`,
       lcd2: `C:${pad(conf, 3)} Q+=${pad(next.length, 2)}`,
       serial: `[INT 0Ah] MATCH id=${id} conf=${conf} -> ${goingIn ? 'IN' : 'OUT'}`,
+      headline: `${NAMES[id]} is ${goingIn ? 'IN' : 'OUT'}`,
     })
   }
 
@@ -87,11 +94,23 @@ export default function ScanDemo() {
           <div>{result.lcd1.padEnd(16, ' ').slice(0, 16)}</div>
           <div>{result.lcd2.padEnd(16, ' ').slice(0, 16)}</div>
         </div>
-        <div className={`scan-status ${state}`}>
+        <div className="lcd-key">C = match confidence · Q+ = people inside after this scan</div>
+        {/* key: each new result re-mounts the banner so it pops in again */}
+        <div key={result.serial + state} className={`scan-status ${state}`}>
           {state === 'idle' && 'Press and hold the fingerprint'}
           {state === 'scanning' && 'Scanning... keep holding'}
-          {state === 'granted' && 'Access granted'}
-          {state === 'denied' && 'Access denied, try again'}
+          {state === 'granted' && (
+            <>
+              <span className="scan-big">✓ ACCESS GRANTED</span>
+              <span>{result.headline}</span>
+            </>
+          )}
+          {state === 'denied' && (
+            <>
+              <span className="scan-big">✕ ACCESS DENIED</span>
+              <span>{result.headline}</span>
+            </>
+          )}
         </div>
         {result.serial && <code className="serial-line">{result.serial}</code>}
         <div className="muted">People inside: {inside.length}</div>

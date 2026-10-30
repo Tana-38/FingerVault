@@ -272,8 +272,6 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--olive
 
 /* ============================ interactions ============================= */
 
-/* hero panel that tilts towards the mouse (Tilt.tsx) */
-.tilt { transition: transform 0.25s ease-out; transform-style: preserve-3d; will-change: transform; }
 
 /* "Try a scan" (ScanDemo.tsx) */
 .scan-demo { display: grid; grid-template-columns: auto 1fr; gap: 36px; align-items: center; margin-top: 18px; }
@@ -301,18 +299,18 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--olive
 @keyframes shake { 0%, 100% { translate: 0; } 25% { translate: -8px; } 50% { translate: 8px; } 75% { translate: -4px; } }
 .scan-side { display: grid; gap: 10px; justify-items: start; max-width: 420px; }
 .scan-side .lcd { width: 100%; }
-.scan-status { font-family: var(--font-display); font-size: 1.3rem; font-weight: 700; color: var(--wine); }
-.scan-status.granted { color: #4d6b33; }
-.scan-status.denied { color: var(--red); }
-
-/* counter playground (CounterPlayground.tsx) */
-.playground { max-width: 520px; margin: 0 auto; }
-.playground-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-.playground .big-number { min-width: 90px; text-align: center; }
-.playground .bits-label { width: 90px; }
-.playground .bit { width: 30px; height: 30px; font-size: 0.95em; }
-.bit.changed { box-shadow: 0 0 0 3px var(--pink); }
-.playground-note { margin-top: 10px; min-height: 2.6em; }
+.lcd-key { font-size: 0.85rem; color: var(--muted); margin-top: -4px; }
+.scan-status { font-family: var(--font-display); font-size: 1.2rem; font-weight: 700; color: var(--wine); }
+/* granted / denied: a big bold banner that pops in */
+.scan-status.granted, .scan-status.denied {
+  display: grid; gap: 2px; width: 100%; padding: 12px 18px; border-radius: 14px; color: #fff;
+  font-family: var(--font-body); font-size: 1.05rem; animation: pop 0.45s ease;
+}
+.scan-status.granted { background: linear-gradient(120deg, #4d6b33, var(--green)); box-shadow: 0 8px 20px rgba(77, 107, 51, 0.3); }
+.scan-status.denied { background: linear-gradient(120deg, var(--red), #d0566a); box-shadow: 0 8px 20px rgba(176, 40, 63, 0.3); }
+.scan-big { font-family: var(--font-display); font-size: 1.7rem; font-weight: 700; letter-spacing: 0.04em; }
+/* show "->" exactly as the firmware prints it (no arrow ligature) */
+code, .mono, .raw-log, .ticker, .lcd { font-variant-ligatures: none; }
 
 /* small "alive" animations used across the site */
 .bit { animation: flip 0.45s ease; }
@@ -472,6 +470,5 @@ tbody tr:hover { background: var(--row-hover); }
   .slider-track, .reveal, .member, .two-col .card { transition: none; }
   .ticker-line.newest, .why-image, .bit, .pop, .feed li, .toast, .scan-pad.denied,
   .scan-pad.scanning .scan-line { animation: none; }
-  .tilt { transition: none; }
   html { scroll-behavior: auto; }
 }

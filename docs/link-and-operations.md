@@ -57,8 +57,7 @@ pages --button--> commands.ts (whitelist + boot gate) --> connection.sendText --
 | `src/site/Reveal.tsx` | Fades a section in when it scrolls into view | Shows content at once if the browser can't detect scrolling or reduced motion is on |
 | `src/site/LogoMark.tsx`, `public/favicon.svg` | Fingerprint logo and browser-tab icon | Same drawing in both |
 | `src/site/ScanDemo.tsx` | "Try a scan": press and hold a fingerprint, see the firmware's LCD text and serial line | Self-contained; formats copied from `accessGranted()` / `accessDenied()` |
-| `src/site/CounterPlayground.tsx` | Clock the 5-bit counter UP/DOWN and watch bits flip | Uses `src/arch/counter.ts` (T inputs, ENABLE gating) |
-| `src/site/CountUp.tsx`, `src/site/Tilt.tsx` | Numbers that count up when visible; hero panel that tilts toward the mouse | Both switch off with reduced motion |
+| `src/site/CountUp.tsx` | Numbers that count up when they scroll into view | Shows the final number at once with reduced motion |
 | `src/site/Duotone.tsx` | Shows a picture in two theme colours with CSS blend modes | Original image files are never changed |
 | `src/site/Lcd.tsx` | A look-alike of the Uno's 16x2 LCD (status view) | Built the same way as the firmware's `opLcd()` view 0 |
 | `src/theme.css` | "Painted sky" colours: light cream background, navy accents | All colours are variables at the top |

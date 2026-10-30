@@ -7,9 +7,7 @@ import SerialTicker from './SerialTicker'
 import Reveal from './Reveal'
 import Duotone from './Duotone'
 import ScanDemo from './ScanDemo'
-import CounterPlayground from './CounterPlayground'
 import CountUp from './CountUp'
-import Tilt from './Tilt'
 
 interface Props {
   onStartDemo: () => void // opens "See how it works" with the demo running
@@ -78,10 +76,10 @@ export default function Home({ onStartDemo }: Props) {
               </button>
             </div>
           </div>
-          <Tilt className="hero-visual">
+          <div className="hero-visual">
             <Lcd />
             <SerialTicker />
-          </Tilt>
+          </div>
         </div>
       </section>
 
@@ -164,19 +162,8 @@ export default function Home({ onStartDemo }: Props) {
         </Reveal>
       </section>
 
-      {/* ---------------- counter playground ---------------- */}
-      <section className="section">
-        <Reveal>
-          <div className="wrap">
-            <h2>Play with the counter</h2>
-            <p className="intro">The real 5-bit up/down counter logic. Watch which bits flip on each clock.</p>
-            <CounterPlayground />
-          </div>
-        </Reveal>
-      </section>
-
       {/* ---------------- one scan ---------------- */}
-      <section className="section band-pink">
+      <section className="section">
         <Reveal>
         <div className="wrap">
           <h2>One scan, five steps</h2>
