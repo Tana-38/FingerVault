@@ -3,6 +3,8 @@
 // below, so wording can be changed without touching the layout.
 import Lcd from './Lcd'
 import Slider, { type Slide } from './Slider'
+import SerialTicker from './SerialTicker'
+import Reveal from './Reveal'
 
 interface Props {
   onStartDemo: () => void // opens "See how it works" with the demo running
@@ -15,6 +17,14 @@ const SLIDES: Slide[] = [
   { tone: 'olive', title: 'An admin finger opens ring 0', text: 'Fifteen seconds of kernel privilege, then back to ring 3.', code: '[PM] admin: trap frame CS/DS patched -> IRET to ring 0' },
   { tone: 'pink', title: 'Old code, new CPU', text: 'A Virtual-8086 task dumps the logs, trapping every port write.', code: '===== V86 TASK: LEGACY LOG DUMP =====' },
   { tone: 'green', title: 'Straight to Excel', text: 'Every event is logged and exports to CSV in one click.' },
+]
+
+// Key numbers, all from the blueprint / firmware.
+const STATS = [
+  { value: '768 B', label: 'emulated RAM' },
+  { value: '3', label: 'CPU modes' },
+  { value: '1.33', label: 'IPC, U/V pipeline' },
+  { value: '16', label: 'employee slots' },
 ]
 
 const DLD = ['74HC138 decoder', '74HC153 multiplexer', 'Gray code', 'BCD (double-dabble)', '5-bit up/down counter']
@@ -57,19 +67,35 @@ export default function Home({ onStartDemo }: Props) {
           </div>
           <div className="hero-visual">
             <Lcd />
+            <SerialTicker />
           </div>
         </div>
       </section>
 
+      {/* ---------------- key numbers ---------------- */}
+      <div className="wrap">
+        <div className="stats">
+          {STATS.map((s) => (
+            <div key={s.label} className="stat">
+              <div className="stat-value">{s.value}</div>
+              <div className="stat-label">{s.label}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
       {/* ---------------- slider ---------------- */}
       <section className="section">
         <div className="wrap">
-          <Slider slides={SLIDES} />
+          <Reveal>
+            <Slider slides={SLIDES} />
+          </Reveal>
         </div>
       </section>
 
       {/* ---------------- what's inside ---------------- */}
       <section className="section band-pink" id="inside">
+        <Reveal>
         <div className="wrap">
           <h2>What's inside</h2>
           <div className="two-col">
@@ -87,20 +113,24 @@ export default function Home({ onStartDemo }: Props) {
             </div>
           </div>
         </div>
+        </Reveal>
       </section>
 
       {/* ---------------- one scan ---------------- */}
       <section className="section">
+        <Reveal>
         <div className="wrap">
           <h2>One scan, five steps</h2>
-          <ol className="steps">
+          <ol className="timeline">
             {STEPS.map((s) => <li key={s}>{s}</li>)}
           </ol>
         </div>
+        </Reveal>
       </section>
 
       {/* ---------------- team ---------------- */}
       <section className="section band-green">
+        <Reveal>
         <div className="wrap">
           <h2>Who built it</h2>
           <div className="team-grid">
@@ -118,6 +148,7 @@ export default function Home({ onStartDemo }: Props) {
             <button className="big" onClick={onStartDemo}>See how it works</button>
           </div>
         </div>
+        </Reveal>
       </section>
     </>
   )

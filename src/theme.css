@@ -69,8 +69,13 @@ code, .mono { font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; }
   border-bottom: 1px solid var(--card-border);
 }
 .site-nav .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 10px; padding-bottom: 10px; flex-wrap: wrap; }
-.logo { font-family: var(--font-display); font-size: 1.4rem; font-weight: 700; color: var(--wine); cursor: pointer; background: none; border: none; padding: 0; }
-.logo span { color: var(--olive); }
+.logo {
+  display: flex; align-items: center; gap: 10px;
+  font-family: var(--font-display); font-size: 1.4rem; font-weight: 700; color: var(--wine);
+  cursor: pointer; background: none; border: none; padding: 0;
+}
+.logo:hover:not(:disabled) { filter: none; }
+.logo-text span { color: var(--olive); }
 .nav-links { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .nav-links button { background: transparent; color: var(--wine); border-color: transparent; }
 .nav-links button:hover:not(:disabled) { background: var(--blush-soft); filter: none; }
@@ -180,16 +185,57 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--olive
 .concept-list li:last-child { border-bottom: none; }
 .concept-list b { color: var(--wine); }
 
-.steps { list-style: none; padding: 0; margin: 0; counter-reset: step; }
-.steps li {
-  counter-increment: step; position: relative; padding: 14px 16px 14px 62px; margin-bottom: 10px;
-  background: var(--card); border: 1px solid var(--card-border); border-radius: var(--radius);
+/* Horizontal timeline: numbered circles joined by a line, text underneath. */
+.timeline {
+  list-style: none; padding: 0; margin: 24px 0 0; counter-reset: step;
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; position: relative;
 }
-.steps li::before {
-  content: counter(step); position: absolute; left: 16px; top: 12px; width: 32px; height: 32px;
-  border-radius: 50%; background: var(--wine); color: var(--cream); font-weight: 700;
-  display: flex; align-items: center; justify-content: center;
+.timeline::before { /* the connecting line behind the circles */
+  content: ''; position: absolute; top: 21px; left: 10%; right: 10%; height: 3px;
+  background: linear-gradient(90deg, var(--pink), var(--green));
 }
+.timeline li { counter-increment: step; position: relative; text-align: center; padding-top: 58px; }
+.timeline li::before {
+  content: counter(step); position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+  width: 44px; height: 44px; border-radius: 50%; background: var(--wine); color: var(--cream);
+  font-family: var(--font-display); font-weight: 700; font-size: 1.15rem;
+  display: flex; align-items: center; justify-content: center; border: 4px solid var(--cream);
+}
+.timeline li:nth-child(even)::before { background: var(--olive); }
+
+/* key numbers under the hero */
+.stats {
+  display: grid; grid-template-columns: repeat(4, 1fr); margin-top: -28px; position: relative;
+  background: var(--card); border: 1px solid var(--card-border); border-radius: 18px; box-shadow: var(--shadow);
+}
+.stat { text-align: center; padding: 18px 10px; }
+.stat + .stat { border-left: 1px solid var(--card-border); }
+.stat-value { font-family: var(--font-display); font-size: 2rem; font-weight: 700; color: var(--wine); }
+.stat:nth-child(even) .stat-value { color: var(--olive); }
+.stat-label { color: var(--muted); font-size: 0.9rem; }
+
+/* the "serial monitor" under the LCD */
+.ticker {
+  margin-top: 16px; background: var(--wine-deep); border-radius: 12px; padding: 0 0 10px;
+  font-family: ui-monospace, Consolas, monospace; font-size: 0.78rem; color: var(--log-text);
+  overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+.ticker-bar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; margin-bottom: 6px; background: rgba(255, 255, 255, 0.07); }
+.ticker-bar span { width: 10px; height: 10px; border-radius: 50%; background: var(--pink); display: inline-block; }
+.ticker-bar span:nth-child(2) { background: var(--sage); }
+.ticker-bar span:nth-child(3) { background: var(--blush); }
+.ticker-bar b { margin-left: auto; font-weight: 400; opacity: 0.7; }
+.ticker-line { padding: 1px 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.75; }
+.ticker-line.newest { opacity: 1; color: var(--blush); animation: type-in 0.6s ease-out; }
+@keyframes type-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* sections fade up gently when they scroll into view (see Reveal.tsx) */
+.reveal { opacity: 0; transform: translateY(18px); transition: opacity 0.9s ease, transform 0.9s ease; }
+.reveal.visible { opacity: 1; transform: none; }
+
+/* cards lift a little on hover */
+.member, .two-col .card { transition: transform 0.25s ease, box-shadow 0.25s ease; }
+.member:hover, .two-col .card:hover { transform: translateY(-4px); box-shadow: 0 10px 26px rgba(74, 24, 34, 0.12); }
 .serial-line {
   display: inline-block; margin-top: 6px; background: var(--wine-deep); color: var(--log-text);
   padding: 4px 10px; border-radius: 8px; font-size: 0.9em;
@@ -315,4 +361,16 @@ tbody tr:hover { background: var(--row-hover); }
   .hero .wrap, .two-col { grid-template-columns: 1fr; }
   .hero { padding-top: 28px; }
   .slide { padding: 28px 22px 40px; }
+  .stats { grid-template-columns: repeat(2, 1fr); margin-top: 16px; }
+  .stat:nth-child(3) { border-left: none; }
+  .stat:nth-child(n+3) { border-top: 1px solid var(--card-border); }
+  .timeline { grid-template-columns: 1fr; }
+  .timeline::before { display: none; }
+}
+
+/* people who asked their system for less motion get no animations */
+@media (prefers-reduced-motion: reduce) {
+  .slider-track, .reveal, .member, .two-col .card { transition: none; }
+  .ticker-line.newest { animation: none; }
+  html { scroll-behavior: auto; }
 }

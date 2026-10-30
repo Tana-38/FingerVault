@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import Home from './site/Home'
 import Demo from './site/Demo'
 import Toast from './pages/components/Toast'
+import LogoMark from './site/LogoMark'
 import { useStore } from './data/store'
 import { connectTo } from './data/connection'
 import { DevReplaySource } from './data/DevReplaySource'
@@ -46,7 +47,10 @@ export default function App() {
       <header className="site-nav">
         <div className="wrap">
           <button className="logo" onClick={() => go('home')}>
-            Finger<span>Vault</span>
+            <LogoMark />
+            <span className="logo-text">
+              Finger<span>Vault</span>
+            </span>
           </button>
           <nav className="nav-links">
             <button className={page === 'home' ? 'active' : ''} onClick={() => go('home')}>Home</button>

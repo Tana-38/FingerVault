@@ -53,6 +53,9 @@ pages --button--> commands.ts (whitelist + boot gate) --> connection.sendText --
 | `src/site/Home.tsx` | Homepage explaining the project | All text is in arrays at the top, taken from the blueprint |
 | `src/site/Demo.tsx` | The four live screens with a "demo mode" banner | Used for showing the project without hardware |
 | `src/site/Slider.tsx` | Slow automatic slideshow on the homepage | Moves every 5.5 s, pauses on hover, stays still if the system asks for reduced motion |
+| `src/site/SerialTicker.tsx` | Hero "serial monitor" that types firmware lines one by one | Lines come from the fixture, so they are the firmware's own messages |
+| `src/site/Reveal.tsx` | Fades a section in when it scrolls into view | Shows content at once if the browser can't detect scrolling or reduced motion is on |
+| `src/site/LogoMark.tsx`, `public/favicon.svg` | Fingerprint logo and browser-tab icon | Same drawing in both |
 | `src/site/Lcd.tsx` | A look-alike of the Uno's 16x2 LCD (status view) | Built the same way as the firmware's `opLcd()` view 0 |
 | `src/theme.css` | "Painted sky" colours: light cream background, navy accents | All colours are variables at the top |
 
