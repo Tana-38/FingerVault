@@ -16,13 +16,18 @@ export default function App() {
 
   return (
     <div className="app">
-      <nav className="tabs">
-        {TABS.map((t) => (
-          <button key={t} className={t === tab ? 'active' : ''} onClick={() => setTab(t)}>
-            {t}
-          </button>
-        ))}
-      </nav>
+      <header className="app-header">
+        <div className="app-title">
+          ArchBio<span>-EMS</span>
+        </div>
+        <nav className="tabs">
+          {TABS.map((t) => (
+            <button key={t} className={t === tab ? 'active' : ''} onClick={() => setTab(t)}>
+              {t}
+            </button>
+          ))}
+        </nav>
+      </header>
       <main>
         {tab === 'Dashboard' && <Dashboard />}
         {tab === 'Control' && <Control />}
