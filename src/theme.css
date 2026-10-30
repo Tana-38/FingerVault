@@ -476,3 +476,11 @@ tbody tr:hover { background: var(--row-hover); }
 /* Counters card on the dashboard: one value per block, explanation underneath */
 .stat-line { padding: 6px 0; border-bottom: 1px dashed var(--card-border); }
 .stat-line:last-child { border-bottom: none; }
+
+/* plain-language explanation under the scan result (ScanDemo.tsx) */
+.scan-explain {
+  background: #fffdf7; border: 1px solid var(--card-border); border-left: 4px solid var(--olive);
+  border-radius: 10px; padding: 10px 14px; font-size: 1rem; line-height: 1.5;
+}
+/* the live activity box uses normal text, not code */
+.ticker { font-family: var(--font-body); font-size: 0.88rem; }

@@ -1,6 +1,6 @@
 // "Try a scan": press and hold the fingerprint to simulate a scan.
-// The result is shown the way the firmware shows it: the LCD text from
-// accessGranted() / accessDenied() and the serial line it prints.
+// The LCD shows the firmware's own text (from accessGranted() /
+// accessDenied()); the line under it explains the result in everyday words.
 // Everything here is local to this widget (it doesn't touch the store).
 import { useRef, useState } from 'react'
 
@@ -12,7 +12,7 @@ type State = 'idle' | 'scanning' | 'granted' | 'denied'
 interface Result {
   lcd1: string
   lcd2: string
-  serial: string
+  explain: string  // what happened, in plain words
   headline: string // the big bold message, e.g. "EMP02 is IN"
 }
 
@@ -24,7 +24,7 @@ function pad(n: number, w: number) {
 export default function ScanDemo() {
   const [state, setState] = useState<State>('idle')
   const [inside, setInside] = useState<number[]>([]) // IDs currently inside
-  const [result, setResult] = useState<Result>({ lcd1: 'PM R3 INSIDE:00', lcd2: 'Place finger...', serial: '', headline: '' })
+  const [result, setResult] = useState<Result>({ lcd1: 'PM R3 INSIDE:00', lcd2: 'Place finger...', explain: '', headline: '' })
   const timer = useRef<number | null>(null)
 
   function startHold() {
@@ -47,7 +47,7 @@ export default function ScanDemo() {
       setResult({
         lcd1: 'ACCESS DENIED',
         lcd2: 'No match in DB',
-        serial: '[INT 0Ah] NO MATCH -> DENY',
+        explain: "This fingerprint isn't registered, so nothing is recorded and the door stays closed.",
         headline: 'Fingerprint not recognised',
       })
       return
@@ -61,7 +61,9 @@ export default function ScanDemo() {
     setResult({
       lcd1: `${NAMES[id]} ${goingIn ? 'IN ' : 'OUT'} OK`,
       lcd2: `C:${pad(conf, 3)} Q+=${pad(next.length, 2)}`,
-      serial: `[INT 0Ah] MATCH id=${id} conf=${conf} -> ${goingIn ? 'IN' : 'OUT'}`,
+      explain: goingIn
+        ? `Employee ${id} was recognised (match score ${conf}) and marked as arriving. ${next.length} ${next.length === 1 ? 'person is' : 'people are'} now inside.`
+        : `Employee ${id} was recognised (match score ${conf}) and marked as leaving. ${next.length} ${next.length === 1 ? 'person is' : 'people are'} now inside.`,
       headline: `${NAMES[id]} is ${goingIn ? 'IN' : 'OUT'}`,
     })
   }
@@ -96,7 +98,7 @@ export default function ScanDemo() {
         </div>
         <div className="lcd-key">C = match confidence · Q+ = people inside after this scan</div>
         {/* key: each new result re-mounts the banner so it pops in again */}
-        <div key={result.serial + state} className={`scan-status ${state}`}>
+        <div key={result.explain + state} className={`scan-status ${state}`}>
           {state === 'idle' && 'Press and hold the fingerprint'}
           {state === 'scanning' && 'Scanning... keep holding'}
           {state === 'granted' && (
@@ -112,8 +114,7 @@ export default function ScanDemo() {
             </>
           )}
         </div>
-        {result.serial && <code className="serial-line">{result.serial}</code>}
-        <div className="muted">People inside: {inside.length}</div>
+        {result.explain && <div className="scan-explain">{result.explain}</div>}
       </div>
     </div>
   )

@@ -1,17 +1,25 @@
-// A small terminal that "types" firmware lines one by one, like the Uno's
-// serial output scrolling by. The lines come from the same fixture the demo
-// uses, so they are the firmware's own messages. Loops forever.
+// A small "live activity" box that adds one line at a time, like the Uno's
+// serial output scrolling by, but in everyday words. The lines come from the
+// same fixture the demo uses, translated by the parser + humanize().
 import { useEffect, useState } from 'react'
 import fixture from '../fixtures/sample-session.txt?raw'
+import { LineParser } from '../data/parser'
+import { humanize } from './humanize'
 
 const LINE_MS = 1300 // a new line every 1.3 s
 const VISIBLE = 5 // how many lines the box shows
 
-// Only the tagged lines ([RM], [PM], [INT 0Ah], ...) look good here.
-const LINES = fixture
-  .split('\n')
-  .map((l) => l.replace(/\r$/, ''))
-  .filter((l) => l.startsWith('['))
+// Translate every fixture line once, keeping only the ones with a sentence.
+const LINES: string[] = (() => {
+  const parser = new LineParser()
+  const out: string[] = []
+  for (const raw of fixture.split('\n')) {
+    const ev = parser.feed(raw)
+    const text = ev ? humanize(ev) : null
+    if (text) out.push(text)
+  }
+  return out
+})()
 
 export default function SerialTicker() {
   const [count, setCount] = useState(VISIBLE) // how many lines have "arrived"
@@ -29,7 +37,7 @@ export default function SerialTicker() {
   return (
     <div className="ticker" aria-hidden="true">
       <div className="ticker-bar">
-        <span /> <span /> <span /> <b>serial · 115200 baud</b>
+        <span /> <span /> <span /> <b>Live activity</b>
       </div>
       {shown.map((line, i) => (
         <div key={count - VISIBLE + i} className={i === VISIBLE - 1 ? 'ticker-line newest' : 'ticker-line'}>
