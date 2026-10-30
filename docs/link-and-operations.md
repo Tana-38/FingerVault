@@ -46,6 +46,7 @@ pages --button--> commands.ts (whitelist + boot gate) --> connection.sendText --
 | `src/pages/Control.tsx` | Command buttons, Register employee form, 1-9 keypad, raw log | Shows the "ring 3 -> #GP" hint: that fault is the demo |
 | `src/pages/Employees.tsx` | Employee table with nicknames | Built from MATCH/ENROLL events and V86 dump rows |
 | `src/pages/Attendance.tsx` | Filterable log, CSV export, clear | Times are browser times; the firmware only knows uptime |
+| `src/pages/attendanceSummary.ts` | Period filter (today / 7 / 30 days / all) and one employee's summary: days present, check-ins, time inside, last seen | Pure functions with tests; time inside counts finished IN -> OUT visits only |
 | `src/pages/csv.ts` | Builds the CSV | BOM + CRLF + quoting so Excel opens it cleanly; `'` prefix stops formula injection |
 | `src/pages/components/*` | ConnectionBar, BitBoxes, Toast, ConfirmDialog, RawLog | Small pieces shared by my pages |
 | `src/fixtures/sample-session.txt` | A session written from the firmware's print strings | One boot, IN, OUT, ring-3 #GP, admin scan, V86 dump, NO MATCH |

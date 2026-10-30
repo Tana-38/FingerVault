@@ -1,10 +1,12 @@
 // Attendance Log: every IN / OUT / DENY / FAULT / ENROLL / CLEAR / WIPE,
-// saved in localStorage, with filters and CSV export.
+// saved in localStorage, with filters (type, employee, period), a summary
+// for one selected employee, and CSV export.
 import { useMemo, useState } from 'react'
 import { displayName, useStore } from '../data/store'
 import type { RecordType } from '../types/employee'
 import { attendanceToCsv, downloadCsv } from './csv'
-import { formatDateTime } from './format'
+import { formatDateTime, formatDuration, formatTime } from './format'
+import { PERIODS, periodStart, summarizeEmployee, type Period } from './attendanceSummary'
 
 const TYPES: RecordType[] = ['IN', 'OUT', 'DENY', 'FAULT', 'ENROLL', 'CLEAR', 'WIPE']
 
@@ -16,8 +18,11 @@ export default function Attendance() {
 
   const [typeFilter, setTypeFilter] = useState<RecordType | 'ALL'>('ALL')
   const [empFilter, setEmpFilter] = useState<string>('ALL') // an ID as text, or 'ALL'
+  const [period, setPeriod] = useState<Period>('all')
 
   const nameOf = (id: number | null) => displayName(id, employees, nicknames)
+  // Start of the chosen period. Worked out on each render, so "today" stays correct.
+  const from = periodStart(period, Date.now())
 
   // Employee IDs that appear in the log, for the filter drop-down.
   const idsInLog = useMemo(() => {
@@ -26,15 +31,23 @@ export default function Attendance() {
     return [...ids].sort((a, b) => a - b)
   }, [attendance])
 
-  // Rows that pass both filters, newest first.
+  // Rows that pass all three filters, newest first.
   const rows = useMemo(
     () =>
       attendance
+        .filter((r) => r.receivedAt >= from)
         .filter((r) => typeFilter === 'ALL' || r.type === typeFilter)
         .filter((r) => empFilter === 'ALL' || r.employeeId === Number(empFilter))
         .reverse(),
-    [attendance, typeFilter, empFilter],
+    [attendance, typeFilter, empFilter, from],
   )
+
+  // Summary card, only when one employee is selected.
+  const summary = useMemo(
+    () => (empFilter === 'ALL' ? null : summarizeEmployee(attendance, Number(empFilter), from)),
+    [attendance, empFilter, from],
+  )
+  const periodLabel = PERIODS.find((p) => p.key === period)!.label.toLowerCase()
 
   function exportCsv() {
     const oldestFirst = [...rows].reverse()
@@ -71,14 +84,51 @@ export default function Attendance() {
               ))}
             </select>
           </label>
+          <label>
+            Period{' '}
+            <select value={period} onChange={(e) => setPeriod(e.target.value as Period)}>
+              {PERIODS.map((p) => (
+                <option key={p.key} value={p.key}>{p.label}</option>
+              ))}
+            </select>
+          </label>
           <button disabled={rows.length === 0} onClick={exportCsv}>Export CSV</button>
           <button disabled={attendance.length === 0} onClick={clearLog}>Clear log</button>
         </div>
         <div className="muted">
-          {rows.length} of {attendance.length} rows. Times are when the browser received the line
-          (the firmware only knows its uptime). Export uses the current filters.
+          {rows.length} of {attendance.length} rows. Times are when this computer received each scan
+          (the device itself only counts seconds since it was switched on). Export uses the current filters.
         </div>
       </div>
+
+      {summary && (
+        <div className="card">
+          <h3>
+            {nameOf(Number(empFilter))}, {periodLabel}
+          </h3>
+          <div className="summary-grid">
+            <div className="summary-tile">
+              <div className="summary-value">{summary.daysPresent}</div>
+              <div className="muted">{summary.daysPresent === 1 ? 'day present' : 'days present'}</div>
+            </div>
+            <div className="summary-tile">
+              <div className="summary-value">{summary.checkIns}</div>
+              <div className="muted">check-ins</div>
+            </div>
+            <div className="summary-tile">
+              <div className="summary-value">{formatDuration(summary.minutesInside)}</div>
+              <div className="muted">time inside (finished visits)</div>
+            </div>
+            <div className="summary-tile">
+              <div className="summary-value">{summary.lastSeen ? formatDateTime(summary.lastSeen).slice(0, 16) : '-'}</div>
+              <div className="muted">last seen</div>
+            </div>
+          </div>
+          {summary.insideSince !== null && (
+            <div className="admin">Inside now, since {formatTime(summary.insideSince)}</div>
+          )}
+        </div>
+      )}
 
       <div className="card">
         {rows.length === 0 ? (
