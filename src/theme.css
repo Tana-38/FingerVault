@@ -472,3 +472,7 @@ tbody tr:hover { background: var(--row-hover); }
   .scan-pad.scanning .scan-line { animation: none; }
   html { scroll-behavior: auto; }
 }
+
+/* Counters card on the dashboard: one value per block, explanation underneath */
+.stat-line { padding: 6px 0; border-bottom: 1px dashed var(--card-border); }
+.stat-line:last-child { border-bottom: none; }

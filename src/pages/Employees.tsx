@@ -23,7 +23,7 @@ export default function Employees() {
             Refresh employees
           </button>
         </div>
-        <div className="muted">Refresh asks the Uno for the list (key l, or a V86 dump if the firmware has no l key yet).</div>
+        <div className="muted">Refresh asks the device for the list, or runs a log dump if the firmware cannot list them yet.</div>
       </div>
 
       <div className="card">

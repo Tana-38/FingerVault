@@ -15,7 +15,7 @@ interface Props {
 
 const SLIDES: Slide[] = [
   { tone: 'pink', title: 'Scan in, scan out', text: 'One touch marks you IN. The next marks you OUT.', code: '[INT 0Ah] MATCH id=2 conf=87 -> IN' },
-  { tone: 'green', title: 'A counter you can read in binary', text: 'Occupancy shown in binary, Gray code and BCD.', code: 'Q=27   BIN 11011   GRAY 10110   BCD 0010 0111' },
+  { tone: 'green', title: 'A live headcount', text: 'A 5-bit up/down counter keeps track of how many people are inside.', code: '[DLD] counter Q=3' },
   { tone: 'wine', title: 'Ring 3 cannot cheat', text: 'Admin actions without permission raise a real #GP fault.', code: '[EXC] #GP err=0x10 CPL=3' },
   { tone: 'olive', title: 'An admin finger opens ring 0', text: 'Fifteen seconds of kernel privilege, then back to ring 3.', code: '[PM] admin: trap frame CS/DS patched -> IRET to ring 0' },
   { tone: 'pink', title: 'Old code, new CPU', text: 'A Virtual-8086 task dumps the logs, trapping every port write.', code: '===== V86 TASK: LEGACY LOG DUMP =====' },

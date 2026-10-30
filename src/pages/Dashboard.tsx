@@ -1,7 +1,7 @@
 // Live Dashboard: what the Uno is doing right now.
 import { useMemo } from 'react'
 import { displayName, useStore } from '../data/store'
-import { occupancyCodes } from '../data/codes'
+import { bitArray } from '../data/codes'
 import ConnectionBar from './components/ConnectionBar'
 import BitBoxes from './components/BitBoxes'
 import { formatTime } from './format'
@@ -15,7 +15,6 @@ export default function Dashboard() {
   const cpl = useStore((s) => s.cpl)
   const adminLeft = useStore((s) => s.adminSecondsLeft)
   const q = useStore((s) => s.occupancy)
-  const grayCheckFailed = useStore((s) => s.grayCheckFailed)
   const irqCount = useStore((s) => s.irqCount)
   const faultCount = useStore((s) => s.faultCount)
   const ipc100 = useStore((s) => s.ipc100)
@@ -23,12 +22,11 @@ export default function Dashboard() {
   const employees = useStore((s) => s.employees)
   const nicknames = useStore((s) => s.nicknames)
 
-  // BIN / GRAY / BCD of Q, computed the same way as the firmware.
-  const codes = useMemo(() => occupancyCodes(q), [q])
+  const binary = useMemo(() => bitArray(q, 5), [q]) // the counter is 5 bits wide
   const feed = useMemo(() => attendance.slice(-FEED_LENGTH).reverse(), [attendance])
   const last = attendance.at(-1)
 
-  // In V86 mode the task always runs at ring 3.
+  // In Virtual-8086 mode the task always runs at ring 3.
   const ring = mode === 'VM' ? 3 : cpl
 
   return (
@@ -38,37 +36,47 @@ export default function Dashboard() {
       <div className="grid">
         {/* ---- Mode, ring and admin session ---- */}
         <div className="card">
-          <h3>CPU</h3>
+          <h3>Processor</h3>
           <div className="row">
-            <span className="badge">{mode ?? '--'}</span>
-            <span className={ring === 0 ? 'badge ring0' : 'badge'}>Ring {ring ?? '-'}</span>
+            <span className="badge">{mode ? MODE_NAMES[mode] : 'Waiting'}</span>
+            <span className={ring === 0 ? 'badge ring0' : 'badge'}>
+              {ring === null ? 'Ring -' : ring === 0 ? 'Ring 0 (admin)' : 'Ring 3 (user)'}
+            </span>
           </div>
-          <div className="muted">{mode ? MODE_NAMES[mode] : 'No boot seen yet'}</div>
-          {ring === 0 && adminLeft > 0 && <div className="admin">ADMIN RING 0: {adminLeft} s left</div>}
-          {ring === 0 && adminLeft === 0 && mode === 'PM' && <div className="admin">SETUP: ring 0 provisioning (enroll admin #1)</div>}
+          {mode === null && <div className="muted">Waiting for the device to start up.</div>}
+          {ring === 0 && adminLeft > 0 && <div className="admin">Admin access: {adminLeft} seconds left</div>}
+          {ring === 0 && adminLeft === 0 && mode === 'PM' && (
+            <div className="admin">Setup: enroll the first person (they become the admin)</div>
+          )}
         </div>
 
         {/* ---- Occupancy counter ---- */}
         <div className="card">
-          <h3>Occupancy (Q)</h3>
+          <h3>People inside</h3>
           {/* key={q}: a new number re-mounts the element, which plays the "pop" animation */}
           <div key={q} className="big-number pop">{q}</div>
-          <BitBoxes label="BIN" bits={codes.bin} />
-          <BitBoxes label="GRAY" bits={codes.gray} />
-          <BitBoxes label="BCD tens" bits={codes.bcdTens} />
-          <BitBoxes label="BCD ones" bits={codes.bcdOnes} />
-          <div className={codes.grayOk && !grayCheckFailed ? 'ok' : 'error'}>
-            Gray check: {codes.grayOk && !grayCheckFailed ? 'OK' : 'FAILED'}
-          </div>
+          <BitBoxes label="In binary" bits={binary} />
         </div>
 
         {/* ---- Counters ---- */}
         <div className="card">
           <h3>Counters</h3>
-          <div>IRQs (INT 0Ah): <b>{irqCount}</b></div>
-          <div>Faults (#GP / #SS): <b>{faultCount}</b></div>
-          <div>IPC: <b>{ipc100 === null ? 'unknown' : (ipc100 / 100).toFixed(2)}</b></div>
-          {ipc100 === null && <div className="muted">Run a V86 dump to read IPC.</div>}
+          <div className="stat-line">
+            Fingerprint scans: <b>{irqCount}</b>
+            <div className="muted">Times the sensor interrupted the processor</div>
+          </div>
+          <div className="stat-line">
+            Blocked actions: <b>{faultCount}</b>
+            <div className="muted">Admin-only actions tried without admin access</div>
+          </div>
+          <div className="stat-line">
+            Pipeline efficiency: <b>{ipc100 === null ? 'not measured yet' : `${(ipc100 / 100).toFixed(2)} instructions per cycle`}</b>
+            <div className="muted">
+              {ipc100 === null
+                ? 'Press "Log dump" on the Control tab to measure it.'
+                : 'Above 1 because two pipelines can finish two instructions at once'}
+            </div>
+          </div>
         </div>
 
         {/* ---- Last event ---- */}
@@ -97,7 +105,7 @@ export default function Dashboard() {
               <span className="muted">{formatTime(r.receivedAt)}</span>{' '}
               <span className={`event-type ${r.type}`}>{r.type}</span>{' '}
               {r.employeeId !== null ? displayName(r.employeeId, employees, nicknames) : r.detail}
-              {r.confidence !== null ? ` (conf ${r.confidence})` : ''}
+              {r.confidence !== null ? ` (confidence ${r.confidence})` : ''}
             </li>
           ))}
         </ul>
