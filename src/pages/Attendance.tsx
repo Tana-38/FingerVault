@@ -39,7 +39,7 @@ export default function Attendance() {
   function exportCsv() {
     const oldestFirst = [...rows].reverse()
     const stamp = formatDateTime(Date.now()).replace(/[: ]/g, '-')
-    downloadCsv(attendanceToCsv(oldestFirst, nameOf), `archbio-attendance-${stamp}.csv`)
+    downloadCsv(attendanceToCsv(oldestFirst, nameOf), `fingervault-attendance-${stamp}.csv`)
   }
 
   function clearLog() {

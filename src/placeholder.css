@@ -1,36 +1,39 @@
-/* "Forest canopy" theme: colours taken from Tanaya's inspiration painting
-   (deep greens, golden sunlight, sky teal, bark brown).
+/* FingerVault "forest canopy" theme: colours taken from Tanaya's inspiration
+   painting (leaf greens, golden sunlight, sky teal, bark brown), kept light.
    This is still a placeholder until Harshu's theme lands: every colour is a
    variable in :root, so the whole look can be changed in one place. */
 
 :root {
-  /* palette */
-  --forest: #1f4227;      /* deep canopy green */
-  --leaf: #3f7d32;        /* mid leaf green */
-  --moss: #7fb24a;        /* bright leaf */
-  --sun: #e6c34a;         /* golden sunlight */
-  --sun-soft: #f6e7a6;
-  --sky: #4fa3b8;         /* blue sky through the leaves */
-  --bark: #4a3426;        /* tree bark */
-  --berry: #b5452f;       /* warm red for denials and faults */
+  /* palette (light, sunny version) */
+  --forest: #2f5f37;      /* canopy green, used for dark text on light greens */
+  --leaf: #4f9a3e;        /* leaf green */
+  --moss: #a6d47a;        /* bright young leaf */
+  --mint: #dcefc4;        /* pale leaf */
+  --sun: #f2d15c;         /* golden sunlight */
+  --sun-soft: #fbf0c4;
+  --sky: #3f9db3;         /* blue sky through the leaves */
+  --sky-soft: #d6eef3;
+  --bark: #5b4332;        /* tree bark */
+  --berry: #c0503a;       /* warm red for denials and faults */
 
   /* roles */
-  --bg: #eef3df;
-  --bg-glow-1: rgba(230, 195, 74, 0.28);  /* sunlight patches */
-  --bg-glow-2: rgba(79, 163, 184, 0.18);  /* sky patches */
-  --card: #fbfaf0;
-  --card-border: #c9d8b0;
-  --text: #1d2a1b;
-  --muted: #5f6f57;
-  --header-bg: var(--forest);
-  --header-text: #f4f1d0;
+  --bg: #f7faee;
+  --bg-glow-1: rgba(242, 209, 92, 0.30);  /* sunlight patches */
+  --bg-glow-2: rgba(63, 157, 179, 0.16);  /* sky patches */
+  --card: #fffffa;
+  --card-border: #dde9c9;
+  --text: #24331f;
+  --muted: #6b7a62;
+  --header-start: #bfe39a;               /* header gradient, light greens */
+  --header-end: #dff0c8;
+  --header-text: var(--forest);
   --accent: var(--leaf);
   --accent-text: #ffffff;
   --input-bg: #ffffff;
-  --row-hover: #f0f5e4;
-  --log-bg: #17251a;
-  --log-text: #cfe8b8;
-  --shadow: 0 2px 10px rgba(31, 66, 39, 0.08);
+  --row-hover: #f2f8e8;
+  --log-bg: #24402a;
+  --log-text: #e2f3d0;
+  --shadow: 0 2px 10px rgba(47, 95, 55, 0.07);
 }
 
 /* Darker "forest at night" version, used when the computer is in dark mode. */
@@ -43,7 +46,9 @@
     --card-border: #2c4a31;
     --text: #e8eedb;
     --muted: #9fb391;
-    --header-bg: #0b150e;
+    --header-start: #1d3a22;
+    --header-end: #2b5131;
+    --header-text: #eaf5d9;
     --accent: #5a9e3f;
     --input-bg: #10200f;
     --row-hover: #1d3523;
@@ -72,17 +77,17 @@ body {
 /* ------------------------------------------------------- header and tabs */
 .app-header {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
-  background: linear-gradient(120deg, var(--forest), var(--leaf));
+  background: linear-gradient(120deg, var(--header-start), var(--header-end));
   color: var(--header-text);
   padding: 12px 16px; border-radius: 14px; margin-bottom: 14px; box-shadow: var(--shadow);
 }
 .app-title { font-size: 1.25rem; font-weight: 700; letter-spacing: 0.02em; }
-.app-title span { color: var(--sun); }
+.app-title span { color: var(--leaf); }
 .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .tabs button {
-  background: rgba(255, 255, 255, 0.12); color: var(--header-text); border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.45); color: var(--header-text); border: 1px solid transparent;
 }
-.tabs button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.22); }
+.tabs button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.75); }
 .tabs button.active { background: var(--sun); color: var(--bark); font-weight: 700; }
 
 /* ---------------------------------------------------------------- cards */
@@ -117,7 +122,7 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--sun);
 .ok { color: var(--leaf); font-weight: 600; }
 .error { color: var(--berry); font-weight: 600; }
 .status { font-weight: 600; padding: 2px 10px; border-radius: 999px; background: var(--row-hover); }
-.status.connected { background: var(--moss); color: var(--forest); }
+.status.connected { background: var(--mint); color: var(--forest); }
 .status.connecting { background: var(--sun-soft); color: var(--bark); }
 .status.error { background: var(--berry); color: #fff; }
 
@@ -140,7 +145,7 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--sun);
   width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;
   border: 1px solid var(--card-border); border-radius: 5px; font-size: 0.8em; color: var(--muted);
 }
-.bit.on { background: var(--leaf); border-color: var(--leaf); color: var(--sun); font-weight: 700; }
+.bit.on { background: var(--moss); border-color: var(--leaf); color: var(--forest); font-weight: 700; }
 
 /* -------------------------------------------------- events, feed, table */
 .feed { list-style: none; padding: 0; margin: 0; }
@@ -170,12 +175,12 @@ tbody tr:hover { background: var(--row-hover); }
 /* ------------------------------------------------------------- toast */
 .toast {
   position: fixed; right: 16px; bottom: 16px; max-width: 360px; padding: 12px 14px; border-radius: 12px;
-  background: var(--forest); color: #fff; cursor: pointer; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  background: var(--sky-soft); color: #24331f; /* dark text: toasts are always pale */ cursor: pointer; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
   border-left: 5px solid var(--sky);
 }
-.toast.ok { border-left-color: var(--moss); }
-.toast.warn { border-left-color: var(--sun); }
-.toast.error { background: #6e2318; border-left-color: #ff8a6b; }
+.toast.ok { background: var(--mint); border-left-color: var(--leaf); }
+.toast.warn { background: var(--sun-soft); border-left-color: var(--sun); }
+.toast.error { background: #fbe1da; border-left-color: var(--berry); }
 
 /* ------------------------------------------------------------ dialog */
 .dialog-backdrop {

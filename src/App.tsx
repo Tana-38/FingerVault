@@ -18,7 +18,7 @@ export default function App() {
     <div className="app">
       <header className="app-header">
         <div className="app-title">
-          ArchBio<span>-EMS</span>
+          Finger<span>Vault</span>
         </div>
         <nav className="tabs">
           {TABS.map((t) => (
