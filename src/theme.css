@@ -229,6 +229,47 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--olive
 .ticker-line.newest { opacity: 1; color: var(--blush); animation: type-in 0.6s ease-out; }
 @keyframes type-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 
+/* ---- two-colour pictures (see Duotone.tsx for how the blending works) ---- */
+.duotone { position: relative; isolation: isolate; overflow: hidden; background: var(--dark); }
+.duotone img {
+  display: block; width: 100%; height: 100%; object-fit: cover;
+  filter: grayscale(1) contrast(1.8) brightness(1.12); /* push the grey paper to white */
+  mix-blend-mode: screen;                               /* black lines -> dark colour */
+}
+.duotone::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: var(--light); mix-blend-mode: multiply;   /* white -> light colour */
+}
+
+/* "Why FingerVault?": picture on the left, reasons on the right */
+.why { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 48px; align-items: center; }
+.why-art { position: relative; max-width: 380px; margin: 0 auto; width: 100%; }
+.why-blob { /* a soft green shape peeking out behind the picture */
+  position: absolute; inset: 8% -8% -8% 8%; border-radius: 42% 58% 55% 45% / 48% 42% 58% 52%;
+  background: linear-gradient(135deg, var(--sage), var(--green));
+}
+.why-image {
+  position: relative; aspect-ratio: 4 / 5; border-radius: 46% 54% 48% 52% / 40% 44% 56% 60%;
+  box-shadow: 0 14px 34px rgba(74, 24, 34, 0.18); animation: float 7s ease-in-out infinite;
+}
+@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+.why-list { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 12px; }
+.why-list li {
+  display: grid; gap: 2px; padding: 12px 16px; border-radius: 14px; background: var(--card);
+  border: 1px solid var(--card-border); border-left: 5px solid var(--pink);
+}
+.why-list li:nth-child(even) { border-left-color: var(--green); }
+.why-list b { font-family: var(--font-display); color: var(--wine); font-size: 1.1rem; }
+.why-list span { color: var(--muted); }
+
+/* "Who built it": illustration next to the 2x2 team cards */
+.team-layout { display: grid; grid-template-columns: 1fr 1.2fr; gap: 28px; align-items: center; }
+.team-image {
+  aspect-ratio: 1200 / 1411; border-radius: 24px; border: 6px solid #fffdf7;
+  box-shadow: 0 14px 34px rgba(74, 24, 34, 0.16); transform: rotate(-1.5deg);
+}
+.team-layout .team-grid > * { flex: 0 1 220px; }
+
 /* sections fade up gently when they scroll into view (see Reveal.tsx) */
 .reveal { opacity: 0; transform: translateY(18px); transition: opacity 0.9s ease, transform 0.9s ease; }
 .reveal.visible { opacity: 1; transform: none; }
@@ -364,6 +405,8 @@ tbody tr:hover { background: var(--row-hover); }
   .stats { grid-template-columns: repeat(2, 1fr); margin-top: 16px; }
   .stat:nth-child(3) { border-left: none; }
   .stat:nth-child(n+3) { border-top: 1px solid var(--card-border); }
+  .why, .team-layout { grid-template-columns: 1fr; }
+  .team-image { max-width: 360px; margin: 0 auto; }
   .timeline { grid-template-columns: 1fr; }
   .timeline::before { display: none; }
 }
@@ -371,6 +414,6 @@ tbody tr:hover { background: var(--row-hover); }
 /* people who asked their system for less motion get no animations */
 @media (prefers-reduced-motion: reduce) {
   .slider-track, .reveal, .member, .two-col .card { transition: none; }
-  .ticker-line.newest { animation: none; }
+  .ticker-line.newest, .why-image { animation: none; }
   html { scroll-behavior: auto; }
 }

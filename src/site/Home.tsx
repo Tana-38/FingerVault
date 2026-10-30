@@ -5,6 +5,7 @@ import Lcd from './Lcd'
 import Slider, { type Slide } from './Slider'
 import SerialTicker from './SerialTicker'
 import Reveal from './Reveal'
+import Duotone from './Duotone'
 
 interface Props {
   onStartDemo: () => void // opens "See how it works" with the demo running
@@ -25,6 +26,14 @@ const STATS = [
   { value: '3', label: 'CPU modes' },
   { value: '1.33', label: 'IPC, U/V pipeline' },
   { value: '16', label: 'employee slots' },
+]
+
+// Why FingerVault is needed: the problem with manual attendance, and the fix.
+const WHY = [
+  { problem: 'Proxy attendance', fix: 'A fingerprint cannot be lent to a friend, so nobody signs in for someone else.' },
+  { problem: 'Slow paper registers', fix: 'One touch records IN or OUT, with the exact time, in under a second.' },
+  { problem: 'Nobody knows who is inside', fix: 'A live headcount is always on screen, which matters in an emergency.' },
+  { problem: 'Records that can be edited', fix: 'Admin actions are locked behind ring 0, and every event is logged.' },
 ]
 
 const DLD = ['74HC138 decoder', '74HC153 multiplexer', 'Gray code', 'BCD (double-dabble)', '5-bit up/down counter']
@@ -84,6 +93,29 @@ export default function Home({ onStartDemo }: Props) {
         </div>
       </div>
 
+      {/* ---------------- why it's needed ---------------- */}
+      <section className="section">
+        <Reveal>
+          <div className="wrap why">
+            <div className="why-art">
+              <div className="why-blob" />
+              <Duotone src="/images/fingerprint-puzzle.png" alt="A fingerprint shaped like a puzzle piece" className="why-image" />
+            </div>
+            <div>
+              <h2>Why FingerVault?</h2>
+              <ul className="why-list">
+                {WHY.map((w) => (
+                  <li key={w.problem}>
+                    <b>{w.problem}</b>
+                    <span>{w.fix}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </Reveal>
+      </section>
+
       {/* ---------------- slider ---------------- */}
       <section className="section">
         <div className="wrap">
@@ -133,14 +165,22 @@ export default function Home({ onStartDemo }: Props) {
         <Reveal>
         <div className="wrap">
           <h2>Who built it</h2>
-          <div className="team-grid">
-            {TEAM.map((m) => (
-              <div key={m.name} className="card member">
-                <div className="avatar">{m.initial}</div>
-                <h3>{m.name}</h3>
-                <div className="muted">{m.role}</div>
-              </div>
-            ))}
+          <div className="team-layout">
+            <Duotone
+              src="/images/team-meeting.png"
+              alt="Illustration of a team planning around a table"
+              light="var(--cream)"
+              className="team-image"
+            />
+            <div className="team-grid">
+              {TEAM.map((m) => (
+                <div key={m.name} className="card member">
+                  <div className="avatar">{m.initial}</div>
+                  <h3>{m.name}</h3>
+                  <div className="muted">{m.role}</div>
+                </div>
+              ))}
+            </div>
           </div>
 
           <div className="cta">
