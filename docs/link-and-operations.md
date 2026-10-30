@@ -49,7 +49,11 @@ pages --button--> commands.ts (whitelist + boot gate) --> connection.sendText --
 | `src/pages/csv.ts` | Builds the CSV | BOM + CRLF + quoting so Excel opens it cleanly; `'` prefix stops formula injection |
 | `src/pages/components/*` | ConnectionBar, BitBoxes, Toast, ConfirmDialog, RawLog | Small pieces shared by my pages |
 | `src/fixtures/sample-session.txt` | A session written from the firmware's print strings | One boot, IN, OUT, ring-3 #GP, admin scan, V86 dump, NO MATCH |
-| `src/App.tsx`, `src/placeholder.css` | Placeholder tabs and styling | Replaced by Harshu's shell; it must keep `<Toast />` |
+| `src/App.tsx` | Website shell: top bar, Home and "See how it works" pages (URL hash `#/` and `#/demo`) | Keeps `<Toast />`; "See how it works" starts the Dev replay when nothing is connected |
+| `src/site/Home.tsx` | Homepage explaining the project | All text is in arrays at the top, taken from the blueprint |
+| `src/site/Demo.tsx` | The four live screens with a "demo mode" banner | Used for showing the project without hardware |
+| `src/site/Lcd.tsx` | A look-alike of the Uno's 16x2 LCD (status view) | Built the same way as the firmware's `opLcd()` view 0 |
+| `src/theme.css` | "Painted sky" colours: light cream background, navy accents | All colours are variables at the top |
 
 ## Facts from the firmware worth knowing in the viva
 
