@@ -11,6 +11,8 @@ import LogoMark from './site/LogoMark'
 import { useStore } from './data/store'
 import { connectTo } from './data/connection'
 import { DevReplaySource } from './data/DevReplaySource'
+import { BACKUP_MODE, BackupDemoSource } from './data/BackupDemoSource'
+import { restorePeople } from './data/laptopFingerprint'
 
 type Page = 'home' | 'demo'
 
@@ -35,12 +37,28 @@ export default function App() {
     window.location.hash = to === 'demo' ? '#/demo' : '#/'
   }
 
-  /** Open the demo page and start the replay if nothing is connected. */
-  function startDemo() {
+  /** Start the simulated Uno if nothing is connected. */
+  function startSimulation() {
     const status = useStore.getState().connection
-    if (status === 'disconnected' || status === 'error') void connectTo(new DevReplaySource())
+    if (status !== 'disconnected' && status !== 'error') return
+    void connectTo(BACKUP_MODE ? new BackupDemoSource() : new DevReplaySource())
+  }
+
+  /** Open the demo page and start the simulation if nothing is connected. */
+  function startDemo() {
+    startSimulation()
     go('demo')
   }
+
+  // People added with the laptop sensor are saved here, not on the Uno.
+  useEffect(() => {
+    if (!BACKUP_MODE) restorePeople()
+  }, [])
+
+  // Backup version: a refresh on the demo page must come back ready to scan.
+  useEffect(() => {
+    if (BACKUP_MODE && page === 'demo') startSimulation()
+  }, [page])
 
   return (
     <>

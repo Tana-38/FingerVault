@@ -53,6 +53,7 @@ export interface AppData {
   // people and history
   employees: Record<number, Employee>
   nicknames: Record<number, string>
+  fingerprints: Record<number, string> // ID -> laptop sensor key (laptopFingerprint.ts)
   attendance: AttendanceRecord[]
   nextSeq: number
   // logs for the debug panel and Harshu's screens
@@ -85,6 +86,7 @@ export const initialData: AppData = {
   sensorOnline: null,
   employees: {},
   nicknames: {},
+  fingerprints: {},
   attendance: [],
   nextSeq: 1,
   rawLines: [],
@@ -352,7 +354,7 @@ export const useStore = create<AppState>()(
     {
       name: 'archbio-ems', // localStorage key
       // Only these survive a page reload; everything else comes from the Uno.
-      partialize: (s) => ({ attendance: s.attendance, nicknames: s.nicknames, nextSeq: s.nextSeq }),
+      partialize: (s) => ({ attendance: s.attendance, nicknames: s.nicknames, fingerprints: s.fingerprints, nextSeq: s.nextSeq }),
     },
   ),
 )

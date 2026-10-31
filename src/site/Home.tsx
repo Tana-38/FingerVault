@@ -8,6 +8,7 @@ import Reveal from './Reveal'
 import Duotone from './Duotone'
 import ScanDemo from './ScanDemo'
 import CountUp from './CountUp'
+import { BACKUP_MODE } from '../data/BackupDemoSource'
 
 interface Props {
   onStartDemo: () => void // opens "See how it works" with the demo running
@@ -22,7 +23,7 @@ const SLIDES: Slide[] = [
   { tone: 'green', title: 'Straight to Excel', text: 'Every event is logged and exports to CSV in one click.' },
 ]
 
-// Key numbers, all from the blueprint / firmware.
+// Key numbers, all from the blueprint / firmware. Backup demo only.
 const STATS = [
   { to: 768, decimals: 0, suffix: ' B', label: 'emulated RAM' },
   { to: 3, decimals: 0, suffix: '', label: 'CPU modes' },
@@ -84,18 +85,20 @@ export default function Home({ onStartDemo }: Props) {
       </section>
 
       {/* ---------------- key numbers ---------------- */}
-      <div className="wrap">
-        <div className="stats">
-          {STATS.map((s) => (
-            <div key={s.label} className="stat">
-              <div className="stat-value">
-                <CountUp to={s.to} decimals={s.decimals} suffix={s.suffix} />
+      {BACKUP_MODE && (
+        <div className="wrap">
+          <div className="stats">
+            {STATS.map((s) => (
+              <div key={s.label} className="stat">
+                <div className="stat-value">
+                  <CountUp to={s.to} decimals={s.decimals} suffix={s.suffix} />
+                </div>
+                <div className="stat-label">{s.label}</div>
               </div>
-              <div className="stat-label">{s.label}</div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* ---------------- why it's needed ---------------- */}
       <section className="section">

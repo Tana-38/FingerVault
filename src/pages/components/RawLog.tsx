@@ -23,7 +23,7 @@ export default function RawLog() {
   return (
     <div className="card">
       <div className="row">
-        <h3>Raw serial log</h3>
+        <h3>Messages from the Arduino</h3>
         <button onClick={togglePause}>{paused ? 'Resume' : 'Pause'}</button>
         <span className="muted">{rawLines.length} lines (last 500 kept)</span>
       </div>

@@ -4,7 +4,44 @@ import type { AppEvent } from '../types/events'
 
 export type Tone = 'ok' | 'info' | 'warn' | 'error'
 
+// The backup demo keeps the firmware's terms; the original website says it plainly.
+const PLAIN_WORDS = import.meta.env.MODE !== 'backup'
+
+/** Everyday wording for the replies people see after using the Control tab. */
+function plainText(ev: AppEvent): string | null {
+  switch (ev.kind) {
+    case 'AccessGranted':
+      return ev.dir === 'IN' ? 'Welcome! Marked as IN.' : 'Goodbye! Marked as OUT.'
+    case 'AccessDenied':
+      return 'Fingerprint not recognised'
+    case 'BootStarted':
+      return 'The Arduino is restarting'
+    case 'AdminElevated':
+      return `Admin is here: changes are open for ${ev.seconds} seconds`
+    case 'AdminExpired':
+      return 'Changes are closed again'
+    case 'GpFault':
+      return 'Not allowed yet: the admin (the person in charge) must scan first'
+    case 'Enrolled':
+      return 'Person added'
+    case 'CounterCleared':
+      return 'People inside is back to 0'
+    case 'DbWiped':
+      return 'Everyone has been removed'
+    case 'V86Started':
+      return 'Getting the newest numbers...'
+    default:
+      return null
+  }
+}
+
 export function describeEvent(ev: AppEvent): { text: string; tone: Tone } | null {
+  const said = firmwareText(ev)
+  const plain = PLAIN_WORDS ? plainText(ev) : null
+  return said && plain ? { ...said, text: plain } : said
+}
+
+function firmwareText(ev: AppEvent): { text: string; tone: Tone } | null {
   switch (ev.kind) {
     case 'AccessGranted':
       return { text: `ID ${ev.id} -> ${ev.dir} (confidence ${ev.conf})`, tone: 'ok' }

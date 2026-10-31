@@ -4,8 +4,11 @@ import { useState } from 'react'
 import { useStore } from '../data/store'
 import Dashboard from '../pages/Dashboard'
 import Control from '../pages/Control'
+import SimpleControl from '../pages/SimpleControl'
 import Employees from '../pages/Employees'
 import Attendance from '../pages/Attendance'
+import BackupScanner from './BackupScanner'
+import { BACKUP_MODE } from '../data/BackupDemoSource'
 
 const TABS = ['Dashboard', 'Control', 'Employees', 'Attendance'] as const
 type Tab = (typeof TABS)[number]
@@ -14,7 +17,7 @@ export default function Demo() {
   const [tab, setTab] = useState<Tab>('Dashboard')
   const sourceName = useStore((s) => s.sourceName)
   const connection = useStore((s) => s.connection)
-  const isReplay = sourceName === 'Dev replay' && connection !== 'disconnected'
+  const isReplay = sourceName === 'Practice mode' && connection !== 'disconnected'
 
   return (
     <div className="wrap">
@@ -25,11 +28,12 @@ export default function Demo() {
 
       {isReplay && (
         <div className="demo-banner">
-          <b>Demo mode:</b> no hardware attached. The Uno is being simulated: first a boot and a short session
-          play, then every button answers with the same messages the firmware prints. Try{' '}
-          <b>Control → 1 (admin)</b>, then <b>Clear occupancy</b>.
+          <b>Practice mode:</b> no Arduino (the small computer box) is plugged in, so the website is pretending to
+          be one. To use the real one, click <b>Disconnect</b>, then <b>Connect the Arduino</b>.
         </div>
       )}
+
+      {BACKUP_MODE && <BackupScanner />}
 
       <nav className="subtabs">
         {TABS.map((t) => (
@@ -40,7 +44,7 @@ export default function Demo() {
       </nav>
 
       {tab === 'Dashboard' && <Dashboard />}
-      {tab === 'Control' && <Control />}
+      {tab === 'Control' && (BACKUP_MODE ? <Control /> : <SimpleControl />)}
       {tab === 'Employees' && <Employees />}
       {tab === 'Attendance' && <Attendance />}
     </div>

@@ -4,6 +4,10 @@ import { connectTo, disconnectSource } from '../../data/connection'
 import { WebSerialSource, webSerialSupported } from '../../data/WebSerialSource'
 import { DevReplaySource } from '../../data/DevReplaySource'
 
+const STATUS_WORDS = {
+  disconnected: 'Not connected', connecting: 'Connecting...', connected: 'Connected', error: 'Could not connect',
+}
+
 export default function ConnectionBar() {
   const connection = useStore((s) => s.connection)
   const message = useStore((s) => s.connectionMsg)
@@ -14,22 +18,22 @@ export default function ConnectionBar() {
     <div className="card">
       {!webSerialSupported() && (
         <div className="banner warn">
-          This browser has no Web Serial, so it can't talk to the Uno. Use desktop Chrome or Edge.
-          (Dev replay still works.)
+          This web browser cannot talk to the Arduino. Please use Chrome or Edge on a computer.
+          (Practice mode still works.)
         </div>
       )}
       <div className="row">
         <button disabled={busy || !webSerialSupported()} onClick={() => connectTo(new WebSerialSource())}>
-          Connect Uno
+          Connect the Arduino
         </button>
         <button disabled={busy} onClick={() => connectTo(new DevReplaySource())}>
-          Dev replay
+          Practice mode
         </button>
         <button disabled={!busy} onClick={() => disconnectSource()}>
           Disconnect
         </button>
         <span className={`status ${connection}`}>
-          {connection}
+          {STATUS_WORDS[connection]}
           {sourceName && connection !== 'disconnected' ? ` (${sourceName})` : ''}
         </span>
       </div>

@@ -2,12 +2,10 @@
 // The LCD shows the firmware's own text (from accessGranted() /
 // accessDenied()); the line under it explains the result in everyday words.
 // Everything here is local to this widget (it doesn't touch the store).
-import { useRef, useState } from 'react'
+import { useState } from 'react'
+import ScanPad, { type ScanState } from './ScanPad'
 
-const HOLD_MS = 1100 // how long you must hold for a scan
 const NAMES: Record<number, string> = { 2: 'EMP02', 3: 'EMP03', 4: 'EMP04', 5: 'EMP05' }
-
-type State = 'idle' | 'scanning' | 'granted' | 'denied'
 
 interface Result {
   lcd1: string
@@ -22,25 +20,11 @@ function pad(n: number, w: number) {
 }
 
 export default function ScanDemo() {
-  const [state, setState] = useState<State>('idle')
+  const [state, setState] = useState<ScanState>('idle')
   const [inside, setInside] = useState<number[]>([]) // IDs currently inside
   const [result, setResult] = useState<Result>({ lcd1: 'PM R3 INSIDE:00', lcd2: 'Place finger...', explain: '', headline: '' })
-  const timer = useRef<number | null>(null)
-
-  function startHold() {
-    if (state === 'scanning') return
-    setState('scanning')
-    timer.current = window.setTimeout(finishScan, HOLD_MS)
-  }
-
-  function cancelHold() {
-    if (timer.current !== null) clearTimeout(timer.current)
-    timer.current = null
-    if (state === 'scanning') setState('idle')
-  }
 
   function finishScan() {
-    timer.current = null
     // About 1 scan in 6 doesn't match, like a badly placed finger.
     if (Math.random() < 1 / 6) {
       setState('denied')
@@ -70,26 +54,7 @@ export default function ScanDemo() {
 
   return (
     <div className="scan-demo">
-      <button
-        className={`scan-pad ${state}`}
-        onPointerDown={startHold}
-        onPointerUp={cancelHold}
-        onPointerLeave={cancelHold}
-        aria-label="Press and hold to scan a finger"
-      >
-        <svg viewBox="0 0 100 120" aria-hidden="true">
-          <g fill="none" strokeWidth="3" strokeLinecap="round">
-            <path d="M20 60c0-18 13-32 30-32s30 14 30 32" />
-            <path d="M28 66c0-14 10-26 22-26s22 12 22 26v6" />
-            <path d="M36 72c0-10 6-18 14-18s14 8 14 18v10" />
-            <path d="M44 78c0-5 3-9 6-9s6 4 6 9v14" />
-            <path d="M12 50c5-20 20-34 38-34s33 14 38 34" />
-            <path d="M28 90c4 8 9 14 14 18" />
-            <path d="M72 86c-2 10-6 18-10 24" />
-          </g>
-        </svg>
-        <span className="scan-line" />
-      </button>
+      <ScanPad state={state} onStart={() => setState('scanning')} onCancel={() => setState('idle')} onDone={finishScan} />
 
       <div className="scan-side">
         <div className="lcd">

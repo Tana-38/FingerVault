@@ -5,6 +5,7 @@ import { bitArray } from '../data/codes'
 import ConnectionBar from './components/ConnectionBar'
 import BitBoxes from './components/BitBoxes'
 import { formatTime } from './format'
+import { BACKUP_MODE } from '../data/BackupDemoSource'
 
 const FEED_LENGTH = 15
 
@@ -31,7 +32,7 @@ export default function Dashboard() {
 
   return (
     <div className="page">
-      <ConnectionBar />
+      {!BACKUP_MODE && <ConnectionBar />}
 
       <div className="grid">
         {/* ---- Mode, ring and admin session ---- */}
@@ -73,7 +74,7 @@ export default function Dashboard() {
             Pipeline efficiency: <b>{ipc100 === null ? 'not measured yet' : `${(ipc100 / 100).toFixed(2)} instructions per cycle`}</b>
             <div className="muted">
               {ipc100 === null
-                ? 'Press "Log dump" on the Control tab to measure it.'
+                ? `Press "${BACKUP_MODE ? 'Log dump' : 'Update'}" on the Control tab to measure it.`
                 : 'Above 1 because two pipelines can finish two instructions at once'}
             </div>
           </div>
@@ -98,7 +99,7 @@ export default function Dashboard() {
       {/* ---- Live feed ---- */}
       <div className="card">
         <h3>Live event feed</h3>
-        {feed.length === 0 && <div className="muted">Nothing yet. Connect, or use Dev replay.</div>}
+        {feed.length === 0 && <div className="muted">{BACKUP_MODE ? 'Nothing yet. Scan a finger above.' : 'Nothing yet. Connect the Arduino, or use Practice mode.'}</div>}
         <ul className="feed">
           {feed.map((r) => (
             <li key={r.seq}>

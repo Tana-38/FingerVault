@@ -490,3 +490,72 @@ tbody tr:hover { background: var(--row-hover); }
 .summary-tile { background: var(--blush-soft); border: 1px solid var(--blush); border-radius: 12px; padding: 12px; text-align: center; }
 .summary-tile:nth-child(even) { background: var(--sage-soft); border-color: var(--sage); }
 .summary-value { font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; color: var(--wine); }
+
+/* Backup demo scanner: reader on the left, employee selection on the right. */
+.backup-scanner { padding: 18px 22px; }
+.scanner-head { display: flex; align-items: center; gap: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--card-border); }
+.scanner-head h3 { margin: 0 auto 0 0; font-size: 1.2rem; }
+.scanner-count { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 0.85rem; letter-spacing: 0.04em; text-transform: uppercase; }
+.scanner-count b { display: inline-block; font-family: var(--font-display); font-size: 1.9rem; line-height: 1; color: var(--wine); }
+.scanner-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; padding-top: 16px; }
+
+.scanner-reader { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; align-items: center; }
+.backup-scanner .scan-pad { width: 124px; height: 150px; padding: 13px; }
+.scanner-readout { display: grid; gap: 10px; }
+/* Same height in every state, so nothing below it jumps on a scan. */
+.backup-scanner .scan-status {
+  display: grid; align-content: center; gap: 1px; min-height: 62px; padding: 8px 14px; border-radius: 10px;
+  font-family: var(--font-body); font-size: 0.95rem; font-weight: 400; box-shadow: none; color: var(--muted);
+}
+.backup-scanner .scan-status.idle, .backup-scanner .scan-status.scanning { background: var(--blush-soft); }
+.backup-scanner .scan-status.granted, .backup-scanner .scan-status.denied { color: #fff; }
+.backup-scanner .scan-status b { font-size: 1.05rem; }
+
+.scanner-panel { display: grid; gap: 8px; align-content: start; }
+.scanner-label { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.scanner-legend::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #4d6b33; }
+/* Equal-width cells, centred, so a short last row stays symmetrical. */
+.scanner-people { --gap: 6px; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gap); }
+.scanner-people button, .scanner-unknown {
+  padding: 7px 6px; border-radius: 8px; font-size: 0.9rem; font-weight: 500;
+  background: #fff; color: var(--text); border: 1px solid var(--card-border);
+}
+.scanner-people button {
+  position: relative; flex: 0 0 calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols)); min-width: 0;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.scanner-people button.inside::after { content: ''; position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: #4d6b33; }
+.scanner-people button.selected, .scanner-unknown.selected { background: var(--wine); border-color: var(--wine); color: #fff; }
+.scanner-unknown { color: var(--muted); }
+.scanner-people button:hover:not(:disabled), .scanner-unknown:hover:not(:disabled) { filter: none; border-color: var(--wine); box-shadow: none; }
+.scanner-enroll { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin-top: 2px; padding-top: 10px; border-top: 1px solid var(--card-border); }
+.scanner-enroll input { width: 100%; box-sizing: border-box; }
+
+@media (max-width: 860px) {
+  .scanner-body { grid-template-columns: 1fr; }
+}
+
+/* Control tab of the original website: everything centred and symmetrical. */
+.control-page { text-align: center; }
+.control-page .banner { border-left: none; }
+.banner.unlocked { background: var(--sage-soft); color: #3f5a29; font-weight: 600; font-size: 1.05rem; }
+.control-page .row { justify-content: center; }
+.control-page .card h3 { font-size: 1.25rem; }
+.control-page .card > .muted { margin-bottom: 10px; font-size: 1rem; }
+.control-page .scanner-people { margin-bottom: 10px; }
+.control-page .scanner-people button { padding: 12px 6px; font-size: 1.05rem; }
+.control-result { min-height: 54px; display: grid; place-items: center; margin-top: 4px; padding: 10px 14px; border-radius: 10px; background: var(--blush-soft); color: var(--muted); font-size: 1.05rem; }
+.control-result.good { background: linear-gradient(120deg, #4d6b33, var(--green)); color: #fff; font-size: 1.2rem; }
+.control-result.bad { background: linear-gradient(120deg, var(--red), #d0566a); color: #fff; }
+.control-enroll { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; max-width: 520px; margin: 0 auto; }
+.control-enroll input { text-align: center; }
+.control-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.control-actions .card { display: flex; flex-direction: column; margin-bottom: 0; }
+.control-actions button { margin-top: auto; }
+.control-troubleshooting summary { cursor: pointer; font-family: var(--font-display); font-weight: 700; color: var(--wine); }
+.control-troubleshooting > .muted { margin: 10px 0; }
+.control-troubleshooting .card { margin: 16px 0 0; text-align: left; }
+
+@media (max-width: 860px) {
+  .control-actions { grid-template-columns: 1fr; }
+}

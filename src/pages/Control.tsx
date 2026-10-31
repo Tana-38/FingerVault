@@ -1,10 +1,10 @@
-// Control Panel: buttons that send the firmware's serial test keys.
+// Control Panel of the backup demo: buttons that send the firmware's serial
+// test keys. The original website uses SimpleControl instead.
 import { useState } from 'react'
 import { useStore } from '../data/store'
 import {
   COMMANDS, MAX_NAME_LENGTH, WIPE_CONFIRM_WORD, commandsBlockedReason, registerEmployee, sendCommand,
 } from '../data/commands'
-import ConnectionBar from './components/ConnectionBar'
 import ConfirmDialog from './components/ConfirmDialog'
 import RawLog from './components/RawLog'
 
@@ -29,8 +29,6 @@ export default function Control() {
 
   return (
     <div className="page">
-      <ConnectionBar />
-
       <div className="card">
         <h3>Commands</h3>
         {blocked && <div className="banner warn">Commands disabled: {blocked}</div>}

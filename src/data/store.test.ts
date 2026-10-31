@@ -91,7 +91,7 @@ describe('applyEvent details', () => {
   it('a pending command turns the next interesting event into a toast', () => {
     const s = { ...initialData, pendingCommand: { key: 'c', sentAt: 0 } }
     const c = applyEvent(s, { kind: 'GpFault', selector: 0x10, cpl: 3 }, 5)
-    expect(c.toast?.text).toBe('#GP: selector 0x10 blocked from ring 3')
+    expect(c.toast?.text).toBe('Not allowed yet: the admin (the person in charge) must scan first')
     expect(c.pendingCommand).toBeNull()
   })
 })

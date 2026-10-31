@@ -14,18 +14,19 @@ const LINE_DELAY_MS = 120 // time between replayed lines
 const ADMIN_SESSION_MS = 15000
 
 export class DevReplaySource implements DataSource {
-  readonly name = 'Dev replay'
+  readonly name: string = 'Practice mode'
 
   private lineCb: (line: string) => void = () => {}
   private statusCb: (s: ConnectionStatus, msg?: string) => void = () => {}
   private timers: number[] = []
-  private replaying = false
+  protected lineDelayMs = LINE_DELAY_MS
+  protected replaying = false
   private queued = '' // keys sent during the replay, run when it ends
 
   // Tiny firmware model. Starts as the fixture ends: EMP01..03 enrolled,
   // nobody inside, Q=0, task at ring 3.
-  private enrolled = new Set([1, 2, 3])
-  private inside = new Set<number>()
+  protected enrolled = new Set([1, 2, 3])
+  protected inside = new Set<number>()
   private cpl = 3
   private polling = true
   private adminTimer: number | null = null
@@ -59,11 +60,21 @@ export class DevReplaySource implements DataSource {
 
   // ---------------------------------------------------------------------
 
+  /** The lines played on connect. BackupDemoSource replaces these. */
+  protected startupLines(): string[] {
+    return fixture.split('\n').map((l) => l.replace(/\r$/, ''))
+  }
+
+  /** Name printed in the V86 dump. BackupDemoSource replaces this. */
+  protected firmwareName(id: number): string {
+    return `EMP${String(id).padStart(2, '0')}`
+  }
+
   private replayFixture() {
     this.replaying = true
-    const lines = fixture.split('\n').map((l) => l.replace(/\r$/, ''))
-    lines.forEach((line, i) => this.later(i * LINE_DELAY_MS, () => this.lineCb(line)))
-    this.later(lines.length * LINE_DELAY_MS, () => {
+    const lines = this.startupLines()
+    lines.forEach((line, i) => this.later(i * this.lineDelayMs, () => this.lineCb(line)))
+    this.later(lines.length * this.lineDelayMs, () => {
       this.replaying = false
       const keys = this.queued
       this.queued = ''
@@ -77,7 +88,7 @@ export class DevReplaySource implements DataSource {
   }
 
   /** Print several lines a little apart, like the real serial port. */
-  private print(...lines: string[]) {
+  protected print(...lines: string[]) {
     lines.forEach((line, i) => this.later(20 + i * 15, () => this.lineCb(line)))
   }
 
@@ -119,14 +130,14 @@ export class DevReplaySource implements DataSource {
     }
   }
 
-  /** Same output as accessGranted() for a simulated finger (conf is always 99). */
-  private match(id: number) {
+  /** Same output as accessGranted() for a simulated finger. */
+  protected match(id: number, conf = 99) {
     this.enrolled.add(id) // firmware creates the record if it was missing
     const goingIn = !this.inside.has(id)
     if (goingIn) this.inside.add(id)
     else this.inside.delete(id)
 
-    const lines = [`[INT 0Ah] MATCH id=${id} conf=99 -> ${goingIn ? 'IN' : 'OUT'}`]
+    const lines = [`[INT 0Ah] MATCH id=${id} conf=${conf} -> ${goingIn ? 'IN' : 'OUT'}`]
     if (id === 1) {
       lines.push('[PM] admin: trap frame CS/DS patched -> IRET to ring 0')
       this.cpl = 0
@@ -150,7 +161,7 @@ export class DevReplaySource implements DataSource {
   private v86Dump() {
     const pad = (n: number, w: number) => String(n).padStart(w, '0')
     const rows = [...this.enrolled].sort((a, b) => a - b).map((id) => {
-      const name = `EMP${pad(id, 2)}`.padEnd(8, ' ')
+      const name = this.firmwareName(id).padEnd(8, ' ')
       const admin = id === 1 ? ' [ADMIN]' : ''
       return `${pad(id, 2)} ${name} ${this.inside.has(id) ? 'Y' : 'N'} 0001    00000${admin}`
     })
