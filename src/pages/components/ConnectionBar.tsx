@@ -3,6 +3,7 @@ import { useStore } from '../../data/store'
 import { connectTo, disconnectSource } from '../../data/connection'
 import { WebSerialSource, webSerialSupported } from '../../data/WebSerialSource'
 import { DevReplaySource } from '../../data/DevReplaySource'
+import { BridgeSource } from '../../data/BridgeSource'
 
 export default function ConnectionBar() {
   const connection = useStore((s) => s.connection)
@@ -21,6 +22,9 @@ export default function ConnectionBar() {
       <div className="row">
         <button disabled={busy || !webSerialSupported()} onClick={() => connectTo(new WebSerialSource())}>
           Connect Uno
+        </button>
+        <button disabled={busy} onClick={() => connectTo(new BridgeSource())} title="Uno + Windows Hello through ArchBio_Hello.py">
+          Connect via laptop
         </button>
         <button disabled={busy} onClick={() => connectTo(new DevReplaySource())}>
           Dev replay

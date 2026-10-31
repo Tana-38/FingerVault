@@ -6,8 +6,9 @@ import Dashboard from '../pages/Dashboard'
 import Control from '../pages/Control'
 import Employees from '../pages/Employees'
 import Attendance from '../pages/Attendance'
+import Certificates from '../pages/Certificates'
 
-const TABS = ['Dashboard', 'Control', 'Employees', 'Attendance'] as const
+const TABS = ['Dashboard', 'Control', 'Employees', 'Attendance', 'Certificates'] as const
 type Tab = (typeof TABS)[number]
 
 export default function Demo() {
@@ -43,6 +44,7 @@ export default function Demo() {
       {tab === 'Control' && <Control />}
       {tab === 'Employees' && <Employees />}
       {tab === 'Attendance' && <Attendance />}
+      {tab === 'Certificates' && <Certificates />}
     </div>
   )
 }
