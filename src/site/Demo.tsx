@@ -7,11 +7,14 @@ import Control from '../pages/Control'
 import SimpleControl from '../pages/SimpleControl'
 import Employees from '../pages/Employees'
 import Attendance from '../pages/Attendance'
+import Certificates from '../pages/Certificates'
 import BackupScanner from './BackupScanner'
 import { BACKUP_MODE } from '../data/BackupDemoSource'
 
-const TABS = ['Dashboard', 'Control', 'Employees', 'Attendance'] as const
+const TABS = ['Dashboard', 'Control', 'Employees', 'Attendance', 'Certificates'] as const
 type Tab = (typeof TABS)[number]
+// Certificates needs the laptop app, which the backup demo runs without.
+const SHOWN_TABS = BACKUP_MODE ? TABS.filter((t) => t !== 'Certificates') : TABS
 
 export default function Demo() {
   const [tab, setTab] = useState<Tab>('Dashboard')
@@ -29,14 +32,14 @@ export default function Demo() {
       {isReplay && (
         <div className="demo-banner">
           <b>Practice mode:</b> no Arduino (the small computer box) is plugged in, so the website is pretending to
-          be one. To use the real one, click <b>Disconnect</b>, then <b>Connect the Arduino</b>.
+          be one. To use the real one, click <b>Disconnect</b>, then <b>Connect using the laptop app</b>.
         </div>
       )}
 
       {BACKUP_MODE && <BackupScanner />}
 
       <nav className="subtabs">
-        {TABS.map((t) => (
+        {SHOWN_TABS.map((t) => (
           <button key={t} className={t === tab ? 'active' : ''} onClick={() => setTab(t)}>
             {t}
           </button>
@@ -47,6 +50,7 @@ export default function Demo() {
       {tab === 'Control' && (BACKUP_MODE ? <Control /> : <SimpleControl />)}
       {tab === 'Employees' && <Employees />}
       {tab === 'Attendance' && <Attendance />}
+      {tab === 'Certificates' && <Certificates />}
     </div>
   )
 }

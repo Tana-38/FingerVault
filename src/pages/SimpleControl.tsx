@@ -7,6 +7,7 @@ import { MAX_NAME_LENGTH, commandsBlockedReason, sendCommand } from '../data/com
 import {
   MAX_PEOPLE, addPerson, checkFinger, fingerprintErrorText, laptopSensorReady, nextFreeId, removePerson,
 } from '../data/laptopFingerprint'
+import { BRIDGE_NAME, requestLaptopScan } from '../data/BridgeSource'
 import ConnectionBar from './components/ConnectionBar'
 import ConfirmDialog from './components/ConfirmDialog'
 import RawLog from './components/RawLog'
@@ -17,6 +18,7 @@ const MAX_COLUMNS = 5
 export default function SimpleControl() {
   // Subscribing to these makes the page re-render when the gate opens/closes.
   const connection = useStore((s) => s.connection)
+  const sourceName = useStore((s) => s.sourceName)
   const started = useStore((s) => s.protectedSeen)
   useStore((s) => s.v86Active)
   const cpl = useStore((s) => s.cpl)
@@ -70,8 +72,13 @@ export default function SimpleControl() {
     setScanned(null)
     setWaiting(true)
     try {
-      await checkFinger(id)
-      if (await sendCommand(String(id))) setScanned(id)
+      if (sourceName === BRIDGE_NAME) {
+        await requestLaptopScan(id) // the laptop app checks the finger and tells the Uno
+        setScanned(id)
+      } else {
+        await checkFinger(id)
+        if (await sendCommand(String(id))) setScanned(id)
+      }
     } catch (e) {
       setProblem(fingerprintErrorText(e))
     }

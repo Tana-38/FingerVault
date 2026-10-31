@@ -3,6 +3,7 @@ import { useStore } from '../../data/store'
 import { connectTo, disconnectSource } from '../../data/connection'
 import { WebSerialSource, webSerialSupported } from '../../data/WebSerialSource'
 import { DevReplaySource } from '../../data/DevReplaySource'
+import { BridgeSource } from '../../data/BridgeSource'
 
 const STATUS_WORDS = {
   disconnected: 'Not connected', connecting: 'Connecting...', connected: 'Connected', error: 'Could not connect',
@@ -25,6 +26,9 @@ export default function ConnectionBar() {
       <div className="row">
         <button disabled={busy || !webSerialSupported()} onClick={() => connectTo(new WebSerialSource())}>
           Connect the Arduino
+        </button>
+        <button disabled={busy} onClick={() => connectTo(new BridgeSource())} title="Uno + Windows Hello through ArchBio_Hello.py">
+          Connect using the laptop app
         </button>
         <button disabled={busy} onClick={() => connectTo(new DevReplaySource())}>
           Practice mode

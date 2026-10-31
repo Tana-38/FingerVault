@@ -1,5 +1,6 @@
 // laptopFingerprint.ts: uses the laptop's fingerprint sensor instead of the
-// R307. The browser reaches it through Windows Hello (the WebAuthn API).
+// R307. The browser reaches it through Windows Hello (the WebAuthn API). When
+// connected through the laptop app, that app does the scan (see BridgeSource.ts).
 //
 //   person touches laptop sensor -> Windows says OK -> key 1-9 goes to the Uno
 //
