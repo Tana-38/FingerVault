@@ -1,0 +1,312 @@
+// The emergency vault behind the "See it work" page.
+//
+// Two halves, each with a real and a practice version:
+//   Sensor: the Arduino + R307S over USB (Web Serial, 9600 baud), or a
+//           simulated sensor so the page works with no hardware.
+//   Db:     Supabase (its REST API, so no extra library), or this browser's
+//           localStorage.
+//
+// Arduino protocol (one line each way):
+//   sends    PING  INFO  VERIFY  ENROLL:<id>  DELETE:<id>  EMPTY
+//   replies  OK:...  ERR:...  MATCH:<id>:<score>  NOMATCH  INFO:<cap>:<count>:<level>
+//   anytime  MSG:<text>  READY:<cap>  PONG  BTN:<0-3>
+import { LineSplitter } from './WebSerialSource'
+
+export interface Person {
+  id: string | number
+  fp_id: number
+  emp_code: string
+  full_name: string
+  department: string
+  designation: string
+  phone: string
+  blood_group: string
+  allergies: string
+  medical_conditions: string
+  emergency_contact_name: string
+  emergency_contact_phone: string
+}
+export type NewPerson = Omit<Person, 'id'>
+
+export interface AccessLog {
+  id: string | number
+  created_at: string
+  fp_id: number | null
+  result: 'MATCH' | 'NOMATCH'
+  confidence: number | null
+  name: string | null
+}
+
+// ------------------------------------------------------------------ sensor
+
+export interface SensorEvents {
+  onMsg(text: string): void    // live instruction, e.g. "Place finger"
+  onReady(capacity: number): void
+  onButton(n: number): void    // a breadboard button was pressed
+  onTraffic(line: string): void // every line in and out, for the raw view
+  onClose(): void
+}
+
+export interface Sensor {
+  readonly kind: 'arduino' | 'practice'
+  send(cmd: string): Promise<string>
+  close(): void
+}
+
+const REPLY = /^(OK:|ERR:|MATCH:|NOMATCH|INFO:)/
+const TIMEOUT_MS = 60000 // enrolling waits for two finger presses
+
+/** What one line from the Arduino means. Pure, so it can be tested. */
+export function classify(line: string):
+  | { kind: 'msg'; text: string }
+  | { kind: 'ready'; capacity: number }
+  | { kind: 'button'; n: number }
+  | { kind: 'reply'; text: string }
+  | null {
+  const l = line.trim()
+  if (l.startsWith('MSG:')) return { kind: 'msg', text: l.slice(4) }
+  if (l.startsWith('READY:')) return { kind: 'ready', capacity: +l.slice(6) || 0 }
+  if (l === 'PONG') return { kind: 'ready', capacity: 0 }
+  if (l.startsWith('BTN:')) return { kind: 'button', n: +l.slice(4) }
+  if (REPLY.test(l)) return { kind: 'reply', text: l }
+  return null
+}
+
+export class SerialSensor implements Sensor {
+  readonly kind = 'arduino'
+  private writer: WritableStreamDefaultWriter<string> | null = null
+  private pending: ((reply: string) => void) | null = null
+  private ready = false
+  private closing = false
+
+  private constructor(private port: SerialPort, private ev: SensorEvents) {}
+
+  /** Asks the user for the port. Must run from a click. Throws on failure. */
+  static async open(ev: SensorEvents): Promise<SerialSensor> {
+    if (!('serial' in navigator)) throw new Error('Plugging in the Arduino needs Chrome or Edge on a computer.')
+    const port = await navigator.serial.requestPort()
+    try {
+      await port.open({ baudRate: 9600 })
+    } catch (e) {
+      throw new Error(`Could not open the port (close the Arduino Serial Monitor first). ${(e as Error).message}`, { cause: e })
+    }
+    const s = new SerialSensor(port, ev)
+    const enc = new TextEncoderStream()
+    void enc.readable.pipeTo(port.writable!)
+    s.writer = enc.writable.getWriter()
+    const dec = new TextDecoderStream()
+    void port.readable!.pipeTo(dec.writable).catch(() => {})
+    void s.read(dec.readable.getReader())
+    // Opening the port reboots the Uno; if it never says READY, ask.
+    setTimeout(() => { if (!s.ready && s.writer) void s.writer.write('PING\n') }, 3000)
+    return s
+  }
+
+  private async read(reader: ReadableStreamDefaultReader<string>) {
+    const split = new LineSplitter()
+    try {
+      for (;;) {
+        const { value, done } = await reader.read()
+        if (done) break
+        for (const line of split.push(value)) this.handle(line)
+      }
+    } catch { /* unplugged */ }
+    this.writer = null
+    if (!this.closing) this.ev.onClose() // only an unplug, not our own close()
+  }
+
+  private handle(line: string) {
+    if (!line.trim()) return
+    this.ev.onTraffic('< ' + line.trim())
+    const c = classify(line)
+    if (!c) return
+    if (c.kind === 'msg') this.ev.onMsg(c.text)
+    else if (c.kind === 'button') this.ev.onButton(c.n)
+    else if (c.kind === 'ready') {
+      if (this.ready && !c.capacity) return
+      this.ready = true
+      this.ev.onReady(c.capacity)
+    } else if (this.pending) {
+      const p = this.pending
+      this.pending = null
+      p(c.text)
+    }
+  }
+
+  send(cmd: string): Promise<string> {
+    return new Promise((resolve, reject) => {
+      if (!this.writer) return reject(new Error('The Arduino is not connected.'))
+      if (this.pending) return reject(new Error('The sensor is busy.'))
+      this.pending = resolve
+      this.ev.onTraffic('> ' + cmd)
+      void this.writer.write(cmd + '\n')
+      setTimeout(() => {
+        if (this.pending === resolve) {
+          this.pending = null
+          reject(new Error('The sensor did not answer in time.'))
+        }
+      }, TIMEOUT_MS)
+    })
+  }
+
+  close() {
+    this.closing = true
+    this.writer = null
+    void this.port.close().catch(() => {})
+  }
+}
+
+const SLOTS_KEY = 'fv_demo_slots'
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** A pretend R307S. `finger` is whose finger is "on the glass" for VERIFY. */
+export class PracticeSensor implements Sensor {
+  readonly kind = 'practice'
+  readonly capacity = 127
+  private finger: number | null = null
+  private slots: Set<number>
+  private busy = false
+
+  constructor(private ev: Pick<SensorEvents, 'onMsg' | 'onTraffic'>, private speed = 1) {
+    let saved: number[] = [1, 2] // the two sample people
+    try { saved = JSON.parse(localStorage.getItem(SLOTS_KEY) ?? 'null') ?? saved } catch { /* keep sample */ }
+    this.slots = new Set(saved)
+  }
+
+  /** Practice: put this slot's finger on the glass (null = a stranger). */
+  touch(slot: number | null) { this.finger = slot }
+
+  private save() { localStorage.setItem(SLOTS_KEY, JSON.stringify([...this.slots])) }
+  private async say(text: string, ms: number) {
+    this.ev.onMsg(text)
+    this.ev.onTraffic('< MSG:' + text)
+    await wait(ms * this.speed)
+  }
+
+  async send(cmd: string): Promise<string> {
+    if (this.busy) throw new Error('The sensor is busy.')
+    this.busy = true
+    this.ev.onTraffic('> ' + cmd)
+    try {
+      const reply = await this.run(cmd)
+      this.ev.onTraffic('< ' + reply)
+      return reply
+    } finally { this.busy = false }
+  }
+
+  private async run(cmd: string): Promise<string> {
+    const [name, arg] = cmd.split(':')
+    const id = Number(arg)
+    if (name === 'VERIFY') {
+      await this.say('Place your finger on the sensor', 1100)
+      await this.say('Reading the print...', 700)
+      if (this.finger !== null && this.slots.has(this.finger)) return `MATCH:${this.finger}:${80 + Math.floor(Math.random() * 120)}`
+      return 'NOMATCH'
+    }
+    if (name === 'ENROLL') {
+      if (this.slots.has(id)) return `ERR:ENROLL:slot ${id} is already used`
+      await this.say('Place your finger on the sensor', 1000)
+      await this.say('Lift your finger', 800)
+      await this.say('Place the same finger again', 1000)
+      await this.say('Prints match, saving...', 600)
+      this.slots.add(id)
+      this.save()
+      return `OK:ENROLL:${id}`
+    }
+    if (name === 'DELETE') { this.slots.delete(id); this.save(); return `OK:DELETE:${id}` }
+    if (name === 'EMPTY') { this.slots.clear(); this.save(); return 'OK:EMPTY' }
+    if (name === 'INFO') return `INFO:${this.capacity}:${this.slots.size}:3`
+    return 'ERR:UNKNOWN'
+  }
+
+  close() {}
+}
+
+// ---------------------------------------------------------------- database
+
+export interface Db {
+  readonly kind: 'supabase' | 'browser'
+  people(): Promise<Person[]>
+  add(p: NewPerson): Promise<void>
+  remove(id: Person['id']): Promise<void>
+  logs(): Promise<AccessLog[]>
+  log(entry: { fp_id: number | null; employee_id: Person['id'] | null; result: AccessLog['result']; confidence: number | null }): Promise<void>
+}
+
+/** Supabase through its REST API. The tables match the prototype's. */
+export function supabaseDb(url: string, key: string): Db {
+  if (!/^https:\/\/[^/\s]+$/.test(url.trim().replace(/\/$/, ''))) throw new Error('The project URL should look like https://xxxx.supabase.co')
+  const base = url.trim().replace(/\/$/, '') + '/rest/v1/'
+  async function call(path: string, init: RequestInit = {}) {
+    const r = await fetch(base + path, {
+      ...init,
+      headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    })
+    const text = await r.text()
+    const body = text ? JSON.parse(text) : null
+    if (!r.ok) throw new Error(body?.message ?? `Database error ${r.status}`)
+    return body
+  }
+  return {
+    kind: 'supabase',
+    people: () => call('employees?select=*&order=fp_id'),
+    add: (p) => call('employees', { method: 'POST', body: JSON.stringify(p) }),
+    remove: (id) => call(`employees?id=eq.${encodeURIComponent(String(id))}`, { method: 'DELETE' }),
+    log: (e) => call('access_logs', { method: 'POST', body: JSON.stringify(e) }),
+    logs: async () => {
+      const rows: (AccessLog & { employees: { full_name: string } | null })[] =
+        await call('access_logs?select=*,employees(full_name)&order=created_at.desc&limit=12')
+      return rows.map((r) => ({ ...r, name: r.employees?.full_name ?? null }))
+    },
+  }
+}
+
+const PEOPLE_KEY = 'fv_demo_people'
+const LOGS_KEY = 'fv_demo_logs'
+
+export const SAMPLE_PEOPLE: Person[] = [
+  {
+    id: 's1', fp_id: 1, emp_code: 'FV-001', full_name: 'Asha Kulkarni', department: 'Operations', designation: 'Shift lead',
+    phone: '98220 11223', blood_group: 'B+', allergies: 'Penicillin', medical_conditions: 'Asthma (carries an inhaler)',
+    emergency_contact_name: 'Rahul Kulkarni', emergency_contact_phone: '98220 44556',
+  },
+  {
+    id: 's2', fp_id: 2, emp_code: 'FV-002', full_name: 'Imran Shaikh', department: 'Maintenance', designation: 'Technician',
+    phone: '90110 77889', blood_group: 'O-', allergies: '', medical_conditions: 'Type 1 diabetes',
+    emergency_contact_name: 'Sana Shaikh', emergency_contact_phone: '90110 22334',
+  },
+]
+
+function load<T>(key: string, fallback: T): T {
+  try { return JSON.parse(localStorage.getItem(key) ?? 'null') ?? fallback } catch { return fallback }
+}
+
+/** Practice database kept in this browser. Starts with two sample people. */
+export function browserDb(): Db {
+  const people = () => load<Person[]>(PEOPLE_KEY, SAMPLE_PEOPLE)
+  const save = (p: Person[]) => localStorage.setItem(PEOPLE_KEY, JSON.stringify(p))
+  return {
+    kind: 'browser',
+    people: async () => [...people()].sort((a, b) => a.fp_id - b.fp_id),
+    add: async (p) => save([...people(), { ...p, id: Date.now() }]),
+    remove: async (id) => save(people().filter((p) => p.id !== id)),
+    logs: async () => load<AccessLog[]>(LOGS_KEY, []),
+    log: async (e) => {
+      const name = people().find((p) => p.id === e.employee_id)?.full_name ?? null
+      const entry: AccessLog = { id: Date.now(), created_at: new Date().toISOString(), fp_id: e.fp_id, result: e.result, confidence: e.confidence, name }
+      localStorage.setItem(LOGS_KEY, JSON.stringify([entry, ...load<AccessLog[]>(LOGS_KEY, [])].slice(0, 12)))
+    },
+  }
+}
+
+/** First sensor slot no one uses, or null when the sensor is full. */
+export function nextFreeSlot(people: Pick<Person, 'fp_id'>[], capacity: number): number | null {
+  const used = new Set(people.map((p) => p.fp_id))
+  for (let i = 1; i < (capacity || 128); i++) if (!used.has(i)) return i
+  return null
+}
+
+/** Clears the practice sensor and database back to the two sample people. */
+export function resetPractice() {
+  for (const k of [SLOTS_KEY, PEOPLE_KEY, LOGS_KEY]) localStorage.removeItem(k)
+}

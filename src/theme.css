@@ -59,7 +59,7 @@
 }
 
 /* the dashboards stay green */
-.people, .demo-root, .toast {
+.people, .toast {
   --olive: #4f7a5a; --olive-deep: #4d6b33; --olive-soft: #e3eadb;
   --sage: #a8c3a4; --sage-soft: #e6ecdc; --green: #7ea886;
 }
