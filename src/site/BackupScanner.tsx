@@ -2,7 +2,7 @@
 // "on the sensor", hold the button, and the scan goes through the same parser
 // and store as a real one. New employees can be enrolled here; they go to the
 // front of the list. Only shown in the backup version.
-import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react'
+import { useMemo, useState, type CSSProperties, type FormEvent } from 'react'
 import { connectTo, sendText } from '../data/connection'
 import { MAX_NAME_LENGTH, commandsBlockedReason } from '../data/commands'
 import { BackupDemoSource, LAST_SAMPLE_ID } from '../data/BackupDemoSource'
@@ -42,9 +42,13 @@ export default function BackupScanner() {
 
   // Whoever was enrolled last is the next finger on the sensor.
   const newest = list[0]?.id > LAST_SAMPLE_ID ? list[0].id : null
-  useEffect(() => {
+  // Adjusted while rendering (React's pattern for state that follows a prop),
+  // so there is no extra render pass from an effect.
+  const [seenNewest, setSeenNewest] = useState<number | null>(null)
+  if (newest !== seenNewest) {
+    setSeenNewest(newest)
     if (newest !== null) setSelected(newest)
-  }, [newest])
+  }
 
   // The result comes from the store, so it shows what the app really recorded.
   const last = attendance.at(-1)

@@ -42,7 +42,7 @@
 .avatar-lg {
   width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; flex: none;
   background: linear-gradient(135deg, var(--sage-soft), var(--blush)); color: var(--wine);
-  font-family: var(--font-display); font-weight: 700; font-size: 1.7rem; border: 2px solid #fff; box-shadow: var(--shadow);
+  font-family: var(--font-display); font-weight: 400; font-size: 1.7rem; border: 2px solid #fff; box-shadow: var(--shadow);
 }
 .people-story {
   font-family: var(--font-display); font-size: clamp(1.2rem, 2.3vw, 1.5rem); color: var(--wine-deep);
@@ -52,7 +52,7 @@
 /* ---------------- four key numbers ---------------- */
 .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
 .kpi { background: var(--card); border: 1px solid var(--card-border); border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow); }
-.kpi-value { font-family: var(--font-display); font-weight: 700; color: var(--wine); font-size: clamp(1.7rem, 3vw, 2.2rem); line-height: 1.15; }
+.kpi-value { font-family: var(--font-display); font-weight: 400; color: var(--wine); font-size: clamp(1.7rem, 3vw, 2.2rem); line-height: 1.15; }
 .kpi-value small { font-family: var(--font-body); font-size: 0.95rem; color: var(--muted); font-weight: 400; }
 .kpi-label { color: var(--muted); font-size: 0.95rem; margin-top: 4px; }
 
@@ -73,7 +73,7 @@
 .avatar-sm {
   width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex: none;
   background: linear-gradient(135deg, var(--sage-soft), var(--blush)); color: var(--wine);
-  font-family: var(--font-display); font-weight: 700; font-size: 0.95rem;
+  font-family: var(--font-display); font-weight: 400; font-size: 0.95rem;
 }
 .roster-days { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
 .track { height: 10px; border-radius: 999px; background: #f3ebdc; overflow: hidden; }
@@ -109,7 +109,7 @@
 .facts li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 12px 0; }
 .facts li + li { border-top: 1px solid var(--card-border); }
 .fact-title { color: var(--muted); font-size: 0.92rem; }
-.fact-value { grid-row: span 2; align-self: center; font-family: var(--font-display); font-weight: 700; font-size: 1.3rem; color: var(--wine); text-align: right; }
+.fact-value { grid-row: span 2; align-self: center; font-family: var(--font-display); font-weight: 400; font-size: 1.3rem; color: var(--wine); text-align: right; }
 .fact-note { font-size: 0.85rem; color: var(--muted); opacity: 0.85; }
 
 /* day by day */
@@ -128,7 +128,7 @@
 
 /* renaming (live data only) */
 .rename { margin-top: 18px; }
-.rename summary { cursor: pointer; font-family: var(--font-display); font-weight: 700; color: var(--wine); }
+.rename summary { cursor: pointer; font-family: var(--font-display); font-weight: 400; color: var(--wine); }
 .rename-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin: 10px 0 14px; }
 .rename-grid label { display: grid; gap: 4px; font-size: 0.85rem; color: var(--muted); }
 

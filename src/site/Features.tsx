@@ -31,7 +31,7 @@ export default function Features({ onStartDemo }: Props) {
       <section className="page-hero band-hero">
         <div className="wrap">
           <div className="kicker">Features</div>
-          <h1>Small touches, kinder mornings</h1>
+          <h1 data-lines>Small touches, kinder mornings</h1>
           <p className="lead">
             FingerVault does one simple thing really well: it notices you walked in. Have a go yourself, then see what
             else it quietly takes care of.
@@ -43,7 +43,7 @@ export default function Features({ onStartDemo }: Props) {
       <section className="section">
         <Reveal>
           <div className="wrap">
-            <h2>Try a scan</h2>
+            <h2 data-lines>Try a scan</h2>
             <p className="intro">
               Press and hold the fingerprint, just like you would at the door. Most of the time it knows you; now and
               then it meets a stranger.
@@ -57,7 +57,7 @@ export default function Features({ onStartDemo }: Props) {
       <section className="section band-green">
         <div className="wrap">
           <Reveal>
-            <h2>What it takes care of</h2>
+            <h2 data-lines>What it takes care of</h2>
             <p className="intro">Use the arrows, or click the slides and press ← and →.</p>
             <Slider slides={SLIDES} label="What FingerVault does" />
           </Reveal>
@@ -68,13 +68,13 @@ export default function Features({ onStartDemo }: Props) {
       <section className="section">
         <Reveal>
           <div className="wrap">
-            <h2>One touch, five little steps</h2>
+            <h2 data-lines>One touch, five little steps</h2>
             <p className="intro">All of this happens in less time than it takes to say “good morning”.</p>
             <ol className="timeline">
               {STEPS.map((s) => <li key={s}>{s}</li>)}
             </ol>
             <div className="cta">
-              <h2>Want to see the real thing?</h2>
+              <h2 data-lines>Want to see the real thing?</h2>
               <button className="big" onClick={onStartDemo}>See how it works</button>
             </div>
           </div>

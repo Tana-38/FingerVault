@@ -33,7 +33,7 @@ export default function Story({ onStartDemo }: Props) {
       <section className="page-hero band-hero">
         <div className="wrap">
           <div className="kicker">Behind it</div>
-          <h1>A little board with big ideas</h1>
+          <h1 data-lines>A little board with big ideas</h1>
           <p className="lead">
             Inside FingerVault is a board smaller than your palm, doing a surprisingly good impression of a classic
             computer. Here's what it's made of, and the people who put it together.
@@ -45,7 +45,7 @@ export default function Story({ onStartDemo }: Props) {
       <section className="section">
         <Reveal>
           <div className="wrap">
-            <h2>What's inside</h2>
+            <h2 data-lines>What's inside</h2>
             <div className="two-col">
               {PARTS.map((p) => (
                 <div key={p.title} className="card part">
@@ -66,7 +66,7 @@ export default function Story({ onStartDemo }: Props) {
       <section className="section band-green">
         <Reveal>
           <div className="wrap">
-            <h2>The people behind it</h2>
+            <h2 data-lines>The people behind it</h2>
             <p className="intro">Four teammates, one tiny board and one very patient fingerprint sensor.</p>
             <div className="team-layout">
               <Duotone
@@ -87,7 +87,7 @@ export default function Story({ onStartDemo }: Props) {
             </div>
 
             <div className="cta">
-              <h2>Watch it run</h2>
+              <h2 data-lines>Watch it run</h2>
               <button className="big" onClick={onStartDemo}>See how it works</button>
             </div>
           </div>

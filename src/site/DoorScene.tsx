@@ -1,30 +1,22 @@
-// Scroll-driven intro at the top of the homepage: a man walks up to a
-// fingerprint-patterned door, touches the handle, the scan ripples out, the
-// door swings open and the camera pushes into the light, which fades into the
-// hero below. Colours follow the site palette (cream, blush, wine); the room
-// only dims a little when the door opens, so it stays light throughout.
-// A very faint sage tint sits on the room while he walks and fades out as the
-// door opens. The "fingervault" title over the door grows as he walks up.
+// Scroll-driven intro at the top of the homepage, played on every refresh:
+// a man walks up to a fingerprint-patterned door, touches the handle, the
+// scan ripples out, the door swings open and he walks into the light. The
+// door shuts behind him, the camera swings round to look at it at an angle,
+// and then the door shrinks into the top-left corner, where it becomes the
+// site's logo (LogoMark.tsx) as the wall fades and the hero slides in
+// underneath. The nav bar fades in with it (the --nav-in and --logo-in
+// variables, read by theme.css).
 //
 // The drawing (big SVG paths) lives in door-scene.html and the styles in
-// door-scene.css, both copied unchanged from the original scene apart from
-// the cream end colour and the top-bar offset. This file is the original
-// door-scene.js ported into a React effect. Everything is driven by how far
-// the section has been scrolled (p goes 0 -> 1); nothing animates on a timer.
+// door-scene.css. Everything is driven by how far the section has been
+// scrolled (p goes 0 -> 1).
 //
-// Once the man has walked through the door (scrolling down), the page glides
-// the rest of the way to the hero on its own, playing the zoom and white-out
-// on the way. Scrolling up, touching the screen or pressing a key stops the
-// glide, so it never fights the reader.
-//
-// The scene plays once. When the glide ends (or the reader scrolls past the
-// scene), it is taken out of the page and the site starts at the hero, even
-// after visiting other pages and coming back. Refreshing the page brings the
-// man and the door back.
-//
-// With "reduce motion" turned on, the scene is skipped entirely, like the
-// other moving parts of the site.
+// Once the door has landed, the scene is taken out of the page and the hero
+// becomes the top: scrolling back up stops there. Only a refresh brings the
+// intro back. With "reduce motion" turned on the scene is skipped.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { jumpTo } from './motion'
 import markup from './door-scene.html?raw'
 import './door-scene.css'
 
@@ -34,7 +26,6 @@ const seg = (p: number, [a, b]: readonly [number, number]) => clamp((p - a) / (b
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3)
-const easeIn = (t: number) => t * t * t
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
 const mix = (a: string, b: string, t: number) => {
   const A = hex(a), B = hex(b)
@@ -42,12 +33,12 @@ const mix = (a: string, b: string, t: number) => {
 }
 
 /* ---------- colours (site palette, theme.css) ---------- */
-const WALL = '#fef8ea'       // cream (matches --wall in door-scene.css)
-const WALL_OPEN = '#f7e4dd'  // soft blush once the door is open
-const FLOOR = '#f1e5d3'      // warm sand (matches --floor)
-const FLOOR_OPEN = '#ecd6cc'
-const MAN = '#4a1822'        // wine-deep silhouette
-const MAN_BACKLIT = '#2f1d1f'
+const WALL = '#f7f0df'       // sand (matches --wall in door-scene.css)
+const WALL_OPEN = '#f4e6dc'  // a touch of hibiscus once the door is open
+const FLOOR = '#ebdfc4'      // matches --floor
+const FLOOR_OPEN = '#ead8cc'
+const MAN = '#2b2823'        // charcoal silhouette
+const MAN_BACKLIT = '#1f1d19'
 const MAN_LIGHT = '#fffaf0'  // what he dissolves into
 
 const TITLE_GROW = 0.3       // title scale goes 1 -> 1.3 while he walks up
@@ -64,28 +55,38 @@ const STANDING = 2                                       // walk frame used when
 /* ---------- timeline (fractions of the scroll) ---------- */
 const T = {
   hint: [0.0, 0.04],
-  walk: [0.03, 0.36],  // walks up to the handle
-  scan: [0.36, 0.46],  // scan rings ripple out from the handle
-  open: [0.46, 0.62],  // door swings open, light floods out
-  light: [0.46, 0.54], // the opening behind the door lights up
-  back: [0.49, 0.66],  // man turns into a back-lit silhouette
-  step: [0.6, 0.72],   // steps into the doorway
-  leave: [0.78, 0.9],  // walks on into the light
-  shadowOff: [0.78, 0.84],
-  dissolve: [0.84, 0.92],
-  vanish: [0.9, 0.93],
-  zoom: [0.87, 0.98],  // camera pushes into the light
-  white: [0.93, 1.0],
+  walk: [0.03, 0.3],   // walks up to the handle
+  scan: [0.3, 0.38],   // scan rings ripple out from the handle
+  open: [0.38, 0.5],   // door swings open, light floods out
+  light: [0.38, 0.45], // the opening behind the door lights up
+  back: [0.4, 0.52],   // man turns into a back-lit silhouette
+  step: [0.48, 0.56],  // steps into the doorway
+  leave: [0.55, 0.64], // walks on into the light
+  shadowOff: [0.55, 0.6],
+  dissolve: [0.58, 0.64],
+  vanish: [0.62, 0.66],
+  close: [0.64, 0.74], // the door shuts behind him
+  zoom: [0.6, 0.76],   // camera swings round and leans in on the door
+  fly: [0.78, 1.0],    // door shrinks into the logo spot; the last screen of scroll
+  nav: [0.9, 1.0],     // nav bar fades in
 } as const
 
-/* ---------- auto-glide to the hero ---------- */
-const GLIDE_AT = 0.86   // he is through the door: glide from here when scrolling down
-const GLIDE_RESET = 0.8 // scroll back above this before the glide can run again
-const GLIDE_MS = 1800
+const ZOOM = 2.1     // how far the camera leans in
+const TURN = 24      // degrees the camera swings round the door
+// The door inside LogoMark's 1000 x 1316 box (75..925 wide, 50..1291 tall).
+const LOGO_DOOR = { x: 0.075, w: 0.85, y: 50 / 1316, h: 1241 / 1316 }
+// The door inside the scene, in % of the scene (see .ds-door).
+const DOOR = { x: 32.25, y: 26, w: 35.55, h: 50 }
 
-// True once the man has gone through the door. A plain variable, not
+// True once the door has landed as the logo. A plain variable, not
 // localStorage, so it lasts until the page is refreshed and no longer.
 let doorPlayed = false
+
+const css = document.documentElement.style
+const setNav = (navIn: number, logoIn: number) => {
+  css.setProperty('--nav-in', navIn.toFixed(3))
+  css.setProperty('--logo-in', String(logoIn))
+}
 
 function reducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -93,18 +94,19 @@ function reducedMotion(): boolean {
 
 export default function DoorScene() {
   const host = useRef<HTMLDivElement>(null)
-  const skip = reducedMotion()
-  const [gone, setGone] = useState(doorPlayed)
-  // The section after the scene (the hero) and where it sat on screen just
-  // before the scene was removed, so it can be put back in the same spot.
+  const [gone, setGone] = useState(reducedMotion() || doorPlayed)
+  // The hero and where it sat on screen just before the scene was removed,
+  // so it can be put back in the same spot.
   const keep = useRef<{ el: Element; top: number } | null>(null)
 
   useLayoutEffect(() => {
+    if (!gone) return
+    setNav(1, 1)
     const k = keep.current
-    if (!gone || !k) return
+    if (!k) return
     keep.current = null
-    const moved = k.el.getBoundingClientRect().top - k.top
-    window.scrollTo({ top: Math.max(0, window.scrollY + moved), behavior: 'instant' })
+    jumpTo(Math.max(0, window.scrollY + k.el.getBoundingClientRect().top - k.top))
+    ScrollTrigger.refresh() // everything below moved up by the scene's height
   }, [gone])
 
   useEffect(() => {
@@ -120,35 +122,49 @@ export default function DoorScene() {
     const shadow = q<SVGSVGElement>('.ds-shadow')
     const shadowPaths = shadow.querySelectorAll('path')
     const contact = q('.ds-contact')
+    const door = q('.ds-door')
+    const floor = q('.ds-floor')
     const leaf = q('.ds-leaf')
     const leafWrap = q('.ds-leafwrap')
     const leafShade = q<SVGPathElement>('.ds-leafshade')
     const opening = q<SVGSVGElement>('.ds-opening')
     const beam = q('.ds-beam')
     const glow = q('.ds-glow')
-    const white = q('.ds-white')
     const hint = q('.ds-hint')
     const rings = root.querySelectorAll<SVGCircleElement>('.ds-ring')
     const handleGlow = q<SVGCircleElement>('.ds-handle-glow')
     const tint = q('.ds-tint')
     const titleWrap = q<SVGGElement>('.ds-titlewrap')
-    const nav = document.querySelector<HTMLElement>('.site-nav')
 
     let u = 1
     let frame = -1
-    let navH = 0
+    let sawStart = false
+    // Where the camera ends up: door centre on screen at rest, the lean-in
+    // offset, and the move and scale that put the door on the logo.
+    let rest = { x: 0, y: 0 }
+    let lean = { x: 0, y: 0 }
+    let land = { x: 0, y: 0, s: 1 }
 
     function layout() {
-      // Sit just below the sticky top bar.
-      navH = nav?.offsetHeight ?? 0
-      root!.style.setProperty('--ds-top', `${navH}px`)
-
       const vw = sticky.clientWidth, vh = sticky.clientHeight
       const S = Math.min(vh, vw * 1.25)
       u = S / 100
+      const left = (vw - S) / 2, top = (vh - S) / 2
       scene.style.width = scene.style.height = S + 'px'
-      scene.style.left = (vw - S) / 2 + 'px'
-      scene.style.top = (vh - S) / 2 + 'px'
+      scene.style.left = left + 'px'
+      scene.style.top = top + 'px'
+      const ox = (DOOR.x + DOOR.w / 2) * u, oy = (DOOR.y + DOOR.h / 2) * u
+      scene.style.transformOrigin = `${ox}px ${oy}px`
+      rest = { x: left + ox, y: top + oy }
+      lean = { x: vw / 2 - rest.x, y: vh / 2 - rest.y }
+      const logo = document.querySelector('.site-nav .logo-mark')?.getBoundingClientRect()
+      if (logo) {
+        land = {
+          x: logo.left + logo.width * (LOGO_DOOR.x + LOGO_DOOR.w / 2) - rest.x,
+          y: logo.top + logo.height * (LOGO_DOOR.y + LOGO_DOOR.h / 2) - rest.y,
+          s: (logo.width * LOGO_DOOR.w) / (DOOR.w * u),
+        }
+      }
       for (const el of [man, shadow]) {
         el.style.width = 44 * u + 'px'
         el.style.height = 100 * u + 'px'
@@ -166,7 +182,7 @@ export default function DoorScene() {
     function progress() {
       const r = root!.getBoundingClientRect()
       const total = root!.offsetHeight - sticky.clientHeight
-      return clamp(-(r.top - navH) / total)
+      return total > 0 ? clamp(-r.top / total) : 0
     }
 
     function render() {
@@ -207,11 +223,13 @@ export default function DoorScene() {
       handleGlow.style.opacity = Math.sin(clamp(sc * 1.2) * Math.PI).toFixed(3)
 
       /* door swings open, inward */
-      leaf.style.transform = `rotateY(${o * 74}deg)`
-      leafShade.style.opacity = (o * 0.6).toFixed(3) // soft wine shade on the door's inside face
-      opening.style.opacity = String(seg(p, T.light))
-      glow.style.opacity = String(o)
-      beam.style.opacity = String(o)
+      const shut = easeInOut(seg(p, T.close))
+      const swing = o * (1 - shut)
+      leaf.style.transform = `rotateY(${swing * 74}deg)`
+      leafShade.style.opacity = (swing * 0.6).toFixed(3) // soft shade on the door's inside face
+      opening.style.opacity = String(seg(p, T.light) * (1 - shut))
+      glow.style.opacity = String(swing)
+      beam.style.opacity = String(swing)
 
       /* faint sage while he walks, gone once the door is open */
       tint.style.opacity = String(1 - o)
@@ -234,69 +252,38 @@ export default function DoorScene() {
       shadow.style.transform = `translate(${(x - 22) * u}px, ${(y - 76) * u}px) skewX(-16deg) scale(${(h / 100) * 1.3}, ${(h / 100) * 1.25})`
       shadow.style.opacity = String(0.3 * (1 - seg(p, T.shadowOff)))
 
-      /* zoom into the light and fade to white */
+      /* lean in on the door at an angle, then fly it onto the logo */
       const z = easeInOut(seg(p, T.zoom))
-      scene.style.transform = `scale(${1 + z * 9})`
-      white.style.opacity = String(easeIn(seg(p, T.white)))
+      const f = easeInOut(seg(p, T.fly))
+      const scale = Math.exp(lerp(z * Math.log(ZOOM), Math.log(land.s), f))
+      const tx = lerp(lean.x * z, land.x, f), ty = lerp(lean.y * z, land.y, f)
+      const turn = Math.sin(z * Math.PI * 0.5) * (1 - f)
+      scene.style.transform = `translate(${tx}px, ${ty}px) rotateY(${-TURN * turn}deg) rotateX(${6 * turn}deg) scale(${scale})`
+
+      /* everything but the door fades, so the hero shows through */
+      const room = 1 - f
+      sticky.style.background = f > 0 ? `rgba(247, 240, 223, ${room.toFixed(3)})` : ''
+      // The floor would show as a tilted slab while the camera turns, so it goes first.
+      floor.style.opacity = String(1 - clamp(z * 1.4))
+      for (const el of [tint, glow, beam, contact]) el.style.opacity = String(Number(el.style.opacity) * room)
+      titleWrap.style.opacity = String(1 - clamp(f * 3))
+      const landed = p >= 0.998
+      door.style.visibility = landed ? 'hidden' : ''
+      setNav(seg(p, T.nav), landed ? 1 : 0)
+      if (p < 0.5) sawStart = true
+      // only a reader who scrolled through lands it, not a restored scroll position
+      if (p >= 1 && sawStart && !doorPlayed) finish()
 
       hint.style.opacity = String(1 - seg(p, T.hint))
     }
 
-    /* ---------- auto-glide: carry the reader from the door to the hero ---------- */
-    let glideFrame = 0
-    let glideArmed = true
-    let lastY = window.scrollY
-
-    /** He is through: remove the scene for good, keeping the hero where it is. */
+    /** The door is the logo now: take the scene out, keeping the hero in place. */
     function finish() {
-      if (doorPlayed) return
       doorPlayed = true
-      stopGlide()
       const next = host.current?.nextElementSibling
       if (next) keep.current = { el: next, top: next.getBoundingClientRect().top }
       setGone(true)
     }
-
-    function stopGlide() {
-      if (glideFrame) cancelAnimationFrame(glideFrame)
-      glideFrame = 0
-    }
-
-    function startGlide() {
-      glideArmed = false
-      const from = window.scrollY
-      // The hero starts right after the scene; stop with it just under the top bar.
-      const to = root!.getBoundingClientRect().bottom + window.scrollY - navH
-      if (to <= from) return
-      const t0 = performance.now()
-      const step = (now: number) => {
-        const t = clamp((now - t0) / GLIDE_MS)
-        // 'instant' so the page's smooth scrolling doesn't smooth every frame again.
-        window.scrollTo({ top: lerp(from, to, easeInOut(t)), behavior: 'instant' })
-        glideFrame = t < 1 ? requestAnimationFrame(step) : 0
-        if (t >= 1) finish()
-      }
-      glideFrame = requestAnimationFrame(step)
-    }
-
-    function checkGlide() {
-      const y = window.scrollY
-      const goingDown = y > lastY
-      lastY = y
-      if (glideFrame) return
-      const p = progress()
-      if (p < GLIDE_RESET) glideArmed = true
-      else if (glideArmed && goingDown && p >= GLIDE_AT && p < 1) startGlide()
-    }
-
-    // While gliding: more scrolling down is absorbed, scrolling up or any
-    // touch / key hands control back to the reader.
-    const onWheel = (e: WheelEvent) => {
-      if (!glideFrame) return
-      if (e.deltaY > 0) e.preventDefault()
-      else stopGlide()
-    }
-    const onTakeOver = () => stopGlide()
 
     let queued = 0
     const onScroll = () => {
@@ -304,9 +291,6 @@ export default function DoorScene() {
       queued = requestAnimationFrame(() => {
         queued = 0
         render()
-        checkGlide()
-        // Scrolled right past the scene without the glide: it has played too.
-        if (root!.getBoundingClientRect().bottom <= navH + 1) finish()
       })
     }
     const onResize = () => {
@@ -314,24 +298,20 @@ export default function DoorScene() {
       render()
     }
 
+    jumpTo(0) // a refresh always starts the intro from the top
     layout()
     render()
+    document.fonts?.ready.then(onResize) // the logo moves once its font arrives
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', onResize)
-    window.addEventListener('wheel', onWheel, { passive: false })
-    window.addEventListener('touchstart', onTakeOver, { passive: true })
-    window.addEventListener('keydown', onTakeOver)
     return () => {
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', onResize)
-      window.removeEventListener('wheel', onWheel)
-      window.removeEventListener('touchstart', onTakeOver)
-      window.removeEventListener('keydown', onTakeOver)
       if (queued) cancelAnimationFrame(queued)
-      stopGlide()
+      setNav(1, 1) // leaving the page mid-intro: other pages show the full nav
     }
   }, [gone])
 
-  if (skip || gone) return null
+  if (gone) return null
   return <div ref={host} className="ds-host" dangerouslySetInnerHTML={{ __html: markup }} />
 }

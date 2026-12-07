@@ -1,128 +1,178 @@
-// Homepage: the door intro, a warm hello, why FingerVault exists, and doors
-// into the rest of the site. The longer stories live on their own pages:
-// Features (Features.tsx), People (People.tsx) and Behind it (Story.tsx).
-// The text lives in the arrays below, so wording can change without touching
-// the layout.
-import Lcd from './Lcd'
-import SerialTicker from './SerialTicker'
-import Reveal from './Reveal'
-import Duotone from './Duotone'
-import CountUp from './CountUp'
+// Homepage, top to bottom: the door intro (it lands as the logo), a blue hero
+// with moving fingerprint lines and the local clock, the walking street, a
+// word marquee, why we made it (a grid of feature cards), the board's little
+// screen as a scroll story, a 3D wall of numbers, the research paper, the
+// tools, and doors into the rest of the site. Each section fills the screen.
+// Animations are data attributes read by motion.ts; the text lives in the
+// arrays below, so wording can change without touching the layout.
+import { useEffect, useRef, useState } from 'react'
+import gsap from 'gsap'
 import DoorScene from './DoorScene'
-import { BACKUP_MODE } from '../data/BackupDemoSource'
+import FingerprintField from './FingerprintField'
+import Bento from './Bento'
+import BoardStory from './BoardStory'
+import Street from './Street'
+import Marquee from './Marquee'
+import Mosaic, { type Tile } from './Mosaic'
+import Tools from './Tools'
+import { reduced } from './motion'
 import type { Page } from '../App'
 
 interface Props {
-  onStartDemo: () => void // opens "See how it works" with the demo running
+  onStartDemo: () => void // opens "See it work" with the demo running
   go: (page: Page) => void
 }
 
-// A few numbers worth smiling at. Backup demo only.
-const STATS = [
-  { to: 768, decimals: 0, suffix: ' bytes', label: 'of memory, about one text message' },
-  { to: 1, decimals: 0, suffix: ' touch', label: 'to come in or go home' },
-  { to: 15, decimals: 0, suffix: ' s', label: 'of trust for the person in charge' },
-  { to: 16, decimals: 0, suffix: '', label: 'people it can remember' },
+const WORDS = ['One touch', 'No sign-in sheets', 'Nobody signs in for a friend', 'Records you can check', 'Backed by research']
+
+const TILES: Tile[] = [
+  { big: '768 B', small: 'of memory on the Uno', tone: 'ink' },
+  { big: '1', small: 'touch to come in', tone: 'pink' },
+  { big: '16', small: 'people it remembers' },
+  { big: '0.01', small: 'linkability across keys', tone: 'leaf' },
+  { big: '59.5%', small: 'fewer fields shown to HR' },
+  { big: '15 min', small: 'life of an emergency grant', tone: 'lime' },
+  { big: '33', small: 'fields in one employee record' },
+  { big: '1.32M', small: 'log entries checked per second', tone: 'ink' },
+  { big: '400 B', small: 'per protected fingerprint code', tone: 'pink' },
+  { big: '25', small: 'sources in the survey' },
+  { big: '0.02', small: 'score margin, zero wrong matches', tone: 'leaf' },
+  { big: '1978', small: 'the computer the Uno plays' },
 ]
 
-// Why FingerVault: the everyday annoyances it fixes.
-const WHY = [
-  { problem: 'No more signing in for a friend', fix: "A fingerprint can't be lent out. Whoever scans in is the person who's actually here." },
-  { problem: 'No more queues at the register', fix: 'One touch and you are in, with the time written down for you. It takes less than a second.' },
-  { problem: 'Always know who is in the building', fix: 'The count of people inside is always right, which matters most on the day you hope never comes.' },
-  { problem: 'Records nobody can quietly change', fix: 'Only the person in charge can change anything, and only right after scanning their own finger.' },
+const EXPLORE: { page: Page; label: string }[] = [
+  { page: 'features', label: 'Try a scan' },
+  { page: 'people', label: 'See the people' },
+  { page: 'research', label: 'Read the research' },
 ]
 
-const EXPLORE: { page: Page; tone: string; kicker: string; title: string; text: string; cta: string }[] = [
-  { page: 'features', tone: 'pink', kicker: 'Features', title: 'Try it with your own finger', text: 'Press the pad, watch the door open, and flick through what FingerVault can do.', cta: 'See the features' },
-  { page: 'people', tone: 'green', kicker: 'People', title: 'Who came in, and when', text: 'A friendly dashboard of everyone: their days, their mornings, their streaks.', cta: 'Meet the people' },
-  { page: 'story', tone: 'olive', kicker: 'Behind it', title: 'How it was made', text: 'A tiny board pretending to be a classic computer, and the four of us who built it.', cta: 'Read the story' },
-]
+/** The round lime badge in the hero: the time in Pune, ticking. */
+function Clock() {
+  const fmt = () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })
+  const [now, setNow] = useState(fmt)
+  useEffect(() => {
+    const t = setInterval(() => setNow(fmt()), 10_000)
+    return () => clearInterval(t)
+  }, [])
+  return (
+    <div className="clock" data-parallax="-0.4">
+      <span>Pune time</span>
+      <b>{now}</b>
+    </div>
+  )
+}
 
 export default function Home({ onStartDemo, go }: Props) {
+  const title = useRef<HTMLHeadingElement>(null)
+
+  // The big title's letters rise one by one when the hero first shows.
+  useEffect(() => {
+    const el = title.current
+    if (!el || reduced()) return
+    const ctx = gsap.context(() => {
+      gsap.from(el.querySelectorAll('.ch'), {
+        yPercent: 120, rotateX: -80, opacity: 0, duration: 1.2, ease: 'expo.out', stagger: 0.05,
+        scrollTrigger: { trigger: el, start: 'top 85%' },
+      })
+    })
+    return () => ctx.revert() // puts the letters back, so a second run starts clean
+  }, [])
+
   return (
     <>
-      {/* ---------------- scroll intro: the fingerprint door (plays once) ---------------- */}
       <DoorScene />
 
       {/* ---------------- hero ---------------- */}
-      <section className="hero band-hero">
+      <section className="hero-blue" data-live>
+        <FingerprintField />
+        <Clock />
+        <div className="hero-blue-copy">
+          <p className="hero-kicker" data-rise>Touch the pad. Walk in.</p>
+          <h1 ref={title} className="hero-title" aria-label="FingerVault">
+            <span className="hero-word" aria-hidden="true">
+              {'Finger'.split('').map((c, i) => <span key={i} className="ch">{c}</span>)}
+            </span>
+            <em className="ch" aria-hidden="true">vault</em>
+          </h1>
+          <p className="hero-sub" data-rise="0.2">
+            A fingerprint scanner that remembers everyone. No sign-in sheets, no lost ID cards, and nobody
+            signing in for a friend.
+          </p>
+          <button className="pill big" data-rise="0.35" onClick={onStartDemo}>See it work</button>
+        </div>
+      </section>
+
+      <Street />
+      <Marquee words={WORDS} />
+
+      {/* ---------------- why it's needed ---------------- */}
+      <section className="section fit why-band" data-live>
         <div className="wrap">
-          <div>
-            <h1>FingerVault</h1>
-            <p className="lead">
-              Walk in, touch the sensor, and you're in. No sign-in sheets, no lost ID cards, no one signing in for a
-              friend. Just a quiet little scanner that <em>remembers everyone</em>.
-            </p>
-            <div className="actions">
-              <button className="big" onClick={onStartDemo}>See how it works</button>
-              <button className="big secondary" onClick={() => go('features')}>Try a scan</button>
+          <div className="why-head">
+            <div>
+              <div className="tag" data-rise>Why we made it</div>
+              <h2 data-lines>Because mornings are <em>busy</em> enough</h2>
             </div>
+            <p className="intro" data-rise="0.1">
+              Sign-in sheets get filled in by friends, ID cards get lost, and somebody always ends up counting heads by
+              hand. We wanted one touch to settle all of it.
+            </p>
           </div>
-          <div className="hero-visual">
-            <Lcd />
-            <SerialTicker />
+          <Bento />
+        </div>
+      </section>
+
+      <BoardStory onStartDemo={onStartDemo} />
+
+      <Mosaic tiles={TILES} title="Small board, careful numbers" />
+
+      {/* ---------------- the research ---------------- */}
+      <section className="section fit paper-band">
+        <div className="wrap paper-teaser">
+          <div className="paper-cover" data-tilt>
+            <span className="paper-venue">IEEE conference format · 6 pages</span>
+            <b>FingerVault</b>
+            <span>Purpose-Scoped and Tamper-Evident Employee Records Keyed by Revocable On-Device Fingerprint Templates</span>
+            <i>Dhoka · Thorat · Utekar · Thakur · Diwate</i>
+          </div>
+          <div>
+            <div className="tag" data-rise>The research</div>
+            <h2 data-lines>We wrote the <em>paper</em> too</h2>
+            <p className="intro" data-rise="0.1">
+              The paper asks what a fingerprint terminal should be allowed to show. Your print is matched on the
+              device and stored as a code that can be cancelled. HR sees only the fields its task needs, and every
+              read and write goes into a log that shows any edit.
+            </p>
+            <div className="paper-actions" data-rise="0.2">
+              <button className="pill big" onClick={() => go('research')}>Read the research</button>
+              <a className="pill-link" href="/paper/FingerVault-IEEE.pdf" target="_blank" rel="noreferrer">Open the PDF</a>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* ---------------- a few numbers ---------------- */}
-      {BACKUP_MODE && (
+      {/* ---------------- tools ---------------- */}
+      <section className="section fit">
         <div className="wrap">
-          <div className="stats">
-            {STATS.map((s) => (
-              <div key={s.label} className="stat">
-                <div className="stat-value">
-                  <CountUp to={s.to} decimals={s.decimals} suffix={s.suffix} />
-                </div>
-                <div className="stat-label">{s.label}</div>
-              </div>
+          <div className="tag" data-rise>Tools</div>
+          <h2 data-lines>What it is <em>built</em> with</h2>
+          <p className="intro" data-rise="0.1">From the chips on the breadboard to the code that drew this page.</p>
+          <Tools />
+        </div>
+      </section>
+
+      <Marquee words={['Gate', 'Board', 'Register', 'Office', 'Paper']} tone="ink" />
+
+      {/* ---------------- where next ---------------- */}
+      <section className="section fit offers">
+        <div className="wrap offers-inner">
+          <h2 data-lines>Where to <em>next</em></h2>
+          <div className="offer-pills" data-stagger>
+            {EXPLORE.map((e) => (
+              <button key={e.page} className="pill big" onClick={() => go(e.page)}>{e.label}</button>
             ))}
           </div>
         </div>
-      )}
-
-      {/* ---------------- why it's needed ---------------- */}
-      <section className="section">
-        <Reveal>
-          <div className="wrap why">
-            <div className="why-art">
-              <div className="why-blob" />
-              <Duotone src="/images/fingerprint-puzzle.png" alt="A fingerprint shaped like a puzzle piece" className="why-image" />
-            </div>
-            <div>
-              <div className="kicker">Why we made it</div>
-              <h2>Because mornings are busy enough</h2>
-              <ul className="why-list">
-                {WHY.map((w) => (
-                  <li key={w.problem}>
-                    <b>{w.problem}</b>
-                    <span>{w.fix}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </Reveal>
-      </section>
-
-      {/* ---------------- where to next ---------------- */}
-      <section className="section band-green">
-        <Reveal>
-          <div className="wrap">
-            <h2 className="center">Where would you like to go next?</h2>
-            <div className="explore">
-              {EXPLORE.map((e) => (
-                <button key={e.page} className={`explore-card ${e.tone}`} onClick={() => go(e.page)}>
-                  <span className="kicker">{e.kicker}</span>
-                  <span className="explore-title">{e.title}</span>
-                  <span className="explore-text">{e.text}</span>
-                  <span className="explore-cta">{e.cta} <span aria-hidden="true">→</span></span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </Reveal>
       </section>
     </>
   )

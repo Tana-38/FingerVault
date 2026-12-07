@@ -49,7 +49,7 @@ export default function People() {
   const [tip, setTip] = useState<Tip | null>(null)
 
   // ---------- the data ----------
-  const now = useMemo(() => Date.now(), [])
+  const [now] = useState(Date.now) // fixed for the visit, so the sample month stays put
   const records = useMemo(() => (source === 'sample' ? sampleRecords(now) : attendance), [source, attendance, now])
   const allDays = useMemo(() => personDays(records), [records])
 
@@ -152,7 +152,7 @@ export default function People() {
       <section className="people-hero">
         <div className="wrap">
           <div className="kicker">People</div>
-          <h1>Who came in, and when</h1>
+          <h1 data-lines>Who came in, and when</h1>
           <p className="lead">See how everyone's days add up, or pick one person to see their month.</p>
         </div>
       </section>

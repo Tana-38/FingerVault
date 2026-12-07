@@ -23,7 +23,7 @@ export default function Demo() {
   const isReplay = sourceName === 'Practice mode' && connection !== 'disconnected'
 
   return (
-    <div className="wrap">
+    <div className="wrap demo-root">
       <div className="demo-head">
         <div className="kicker">See how it works</div>
         <h1>The live system</h1>

@@ -7,6 +7,7 @@ import type { RecordType } from '../types/employee'
 import { attendanceToCsv, downloadCsv } from './csv'
 import { formatDateTime, formatDuration, formatTime } from './format'
 import { PERIODS, periodStart, summarizeEmployee, type Period } from './attendanceSummary'
+import { useNow } from './useNow'
 
 const TYPES: RecordType[] = ['IN', 'OUT', 'DENY', 'FAULT', 'ENROLL', 'CLEAR', 'WIPE']
 
@@ -21,8 +22,8 @@ export default function Attendance() {
   const [period, setPeriod] = useState<Period>('all')
 
   const nameOf = (id: number | null) => displayName(id, employees, nicknames)
-  // Start of the chosen period. Worked out on each render, so "today" stays correct.
-  const from = periodStart(period, Date.now())
+  // Start of the chosen period; useNow ticks each minute, so "today" stays correct.
+  const from = periodStart(period, useNow())
 
   // Employee IDs that appear in the log, for the filter drop-down.
   const idsInLog = useMemo(() => {

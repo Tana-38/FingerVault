@@ -1,14 +1,16 @@
-// The FingerVault logo: fingerprint arcs on a wine tile (same as favicon.svg).
-export default function LogoMark({ size = 30 }: { size?: number }) {
+// The FingerVault logo: the fingerprint door from the intro, closed.
+// The intro (DoorScene.tsx) shrinks its door onto this exact spot, so keep
+// the proportions in step with the door there (900 x 1266 drawing units).
+export default function LogoMark({ height = 38 }: { height?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <rect width="64" height="64" rx="14" fill="#680f1b" />
-      <g fill="none" stroke="#ffd8d2" strokeWidth="3.2" strokeLinecap="round">
-        <path d="M18 40c0-10 6-18 14-18s14 8 14 18" />
-        <path d="M23 44c0-9 4-15 9-15s9 6 9 15" />
-        <path d="M28 48c0-6 2-11 4-11s4 5 4 11" />
-        <path d="M14 30c3-8 10-13 18-13s15 5 18 13" />
+    <svg className="logo-mark" height={height} width={(height * 900) / 1266} viewBox="0 0 1000 1316" aria-hidden="true">
+      <path d="M75,1291L75,475A425,425 0 0 1 925,475L925,1291Z" fill="#fffdf7" stroke="var(--ink)" strokeWidth="50" />
+      <g fill="none" stroke="var(--hibiscus)" strokeWidth="44" strokeLinecap="round">
+        <path d="M260,1150V640a240,240 0 0 1 480,0v300" />
+        <path d="M380,1150V650a120,120 0 0 1 240,0v200" />
+        <path d="M500,1150V660" />
       </g>
+      <circle cx="790" cy="760" r="48" fill="var(--ink)" />
     </svg>
   )
 }

@@ -21,7 +21,7 @@ export default function Slider({ slides, label }: { slides: Slide[]; label: stri
   useEffect(() => {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (paused || reduceMotion) return
-    const timer = window.setTimeout(() => go(1), SLIDE_MS)
+    const timer = window.setTimeout(() => setIndex((i) => (i + 1) % count), SLIDE_MS)
     return () => clearTimeout(timer)
   }, [paused, index, count])
 
