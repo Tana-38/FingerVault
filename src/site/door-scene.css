@@ -1,0 +1,207 @@
+/* ============================================================
+   Fingerprint door — scroll scene (homepage intro, see DoorScene.tsx)
+   --ds-top is the height of the site's sticky top bar; DoorScene.tsx
+   sets it so the scene sits just below the bar.
+   ============================================================ */
+.ds {
+  position: relative;
+  height: 700vh;               /* scroll length of the whole scene */
+  /* site palette (theme.css): cream wall, sand floor, wine ink.
+     DoorScene.tsx animates --wall and --floor; keep its WALL/FLOOR in step. */
+  --page:        #fef8ea;       /* site cream, so the white-out fades into the hero */
+  --ink:         #680f1b;       /* wine */
+  --wall: #fef8ea;
+  --floor: #f1e5d3;
+  --man: #4a1822;
+}
+.ds-sticky {
+  position: sticky;
+  top: var(--ds-top, 0px);
+  height: calc(100vh - var(--ds-top, 0px));
+  height: calc(100svh - var(--ds-top, 0px));
+  overflow: hidden;
+  background: var(--wall);
+}
+.ds-scene {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 56% 55%;
+  will-change: transform;
+}
+
+/* floor: extends far beyond the square scene so it fills any screen */
+.ds-floor {
+  position: absolute;
+  left: -300%;
+  width: 700%;
+  top: 76%;
+  height: 300%;
+  background: var(--floor);
+  box-shadow: 0 -1px 0 rgba(104, 15, 27, 0.10);
+}
+
+/* warm glow on the wall around the opened door */
+.ds-glow {
+  position: absolute;
+  left: 5%;
+  top: 6%;
+  width: 90%;
+  height: 90%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.75), rgba(255, 250, 240, 0.25) 55%, rgba(255, 250, 240, 0) 100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* light pool spilling out of the door across the floor */
+.ds-beam {
+  position: absolute;
+  left: 0;
+  top: 76%;
+  width: 100%;
+  height: 84%;
+  clip-path: polygon(32.25% 0, 67.8% 0, 86% 100%, -10% 100%);
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.95), rgba(255, 250, 240, 0.6) 45%, rgba(255, 240, 236, 0.05));
+  opacity: 0;
+}
+.ds-shadow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 44%;
+  height: 100%;
+  transform-origin: 50% 0;
+  fill: #4a1822;
+  opacity: 0.3;
+  filter: blur(3px);
+  overflow: visible;
+}
+
+/* door */
+.ds-door {
+  position: absolute;
+  left: 32.25%;
+  top: 26%;
+  width: 35.55%;
+  height: 50%;
+}
+.ds-door svg { display: block; width: 100%; height: 100%; }
+.ds-opening { position: absolute; inset: 0; opacity: 0; }
+.ds-leafwrap {
+  position: absolute;
+  inset: 0;
+  clip-path: url(#dsDoorClip);
+  perspective: 1200px;
+  perspective-origin: 50% 50%;
+}
+.ds-leaf {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;     /* hinge on the left, handle on the right */
+  will-change: transform;
+}
+.ds-frame { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+
+/* curved "fingervault" over the door (sits on the wall, in the frame SVG) */
+.ds-title {
+  font-family: var(--font-display, 'Playfair Display', Georgia, serif);
+  font-weight: 700;
+  font-size: 150px;            /* in door-drawing units: the door is 900 wide */
+  letter-spacing: 6px;
+  fill: var(--ink);
+}
+
+/* soft contact shadow under the feet while walking */
+.ds-contact {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 10%;
+  height: 2%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(74, 24, 34, 0.3), rgba(74, 24, 34, 0));
+  transform-origin: 50% 50%;
+}
+
+/* the man */
+.ds-man {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 44%;
+  height: 100%;
+  transform-origin: 50% 100%;
+  fill: var(--man);
+  overflow: visible;
+  will-change: transform;
+}
+.ds-man path, .ds-shadow path { display: none; }
+.ds-man path.on, .ds-shadow path.on { display: inline; }
+
+/* white-out at the end, fades into the next section */
+.ds-white {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, #ffffff, var(--page) 60%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ds-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 4vh;
+  transform: translateX(-50%);
+  margin: 0;
+  font: 600 13px/1 var(--font-body, Georgia, serif);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.ds-hint::after {
+  content: "";
+  width: 1px;
+  height: 36px;
+  background: currentColor;
+  animation: ds-hint 1.6s ease-in-out infinite;
+  transform-origin: top;
+}
+@keyframes ds-hint {
+  0% { transform: scaleY(0); opacity: 1; }
+  60% { transform: scaleY(1); opacity: 1; }
+  100% { transform: scaleY(1); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ds-hint::after { animation: none; }
+}
+
+/* Blend into the hero below: the scene ends on plain cream (--page), so the
+   hero's top fades in from that same cream instead of starting with a hard
+   pink edge. The second layer repeats .band-hero from theme.css. */
+.ds-host + .band-hero {
+  background:
+    linear-gradient(to bottom, #fef8ea 0, rgba(254, 248, 234, 0) 220px),
+    linear-gradient(135deg, #ffd3cc 0%, #fef8ea 48%, #d4e1c3 100%);
+}
+
+/* very faint sage on the wall while he walks; DoorScene.tsx fades it out
+   (and the floor's sage, via --tint) as the door opens */
+.ds-tint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(55% 60% at 12% 70%, rgba(166, 179, 143, 0.22), rgba(166, 179, 143, 0) 70%),
+    radial-gradient(45% 50% at 90% 25%, rgba(166, 179, 143, 0.16), rgba(166, 179, 143, 0) 70%),
+    radial-gradient(40% 35% at 55% 5%, rgba(231, 236, 221, 0.6), rgba(231, 236, 221, 0) 70%);
+}
+.ds-floor {
+  background:
+    linear-gradient(to bottom, rgba(166, 179, 143, calc(var(--tint, 1) * 0.10)), rgba(166, 179, 143, calc(var(--tint, 1) * 0.18))),
+    var(--floor);
+}
+

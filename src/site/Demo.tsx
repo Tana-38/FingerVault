@@ -1,17 +1,17 @@
-// "See how it works": the four live screens (Dashboard, Control, Employees,
-// Attendance) with a banner explaining that the data is a demo replay.
+// "See how it works": the live screens (Dashboard, Control, Attendance,
+// Certificates) with a banner explaining that the data is a demo replay.
+// Everything about individual people lives on its own page now (People.tsx).
 import { useState } from 'react'
 import { useStore } from '../data/store'
 import Dashboard from '../pages/Dashboard'
 import Control from '../pages/Control'
 import SimpleControl from '../pages/SimpleControl'
-import Employees from '../pages/Employees'
 import Attendance from '../pages/Attendance'
 import Certificates from '../pages/Certificates'
 import BackupScanner from './BackupScanner'
 import { BACKUP_MODE } from '../data/BackupDemoSource'
 
-const TABS = ['Dashboard', 'Control', 'Employees', 'Attendance', 'Certificates'] as const
+const TABS = ['Dashboard', 'Control', 'Attendance', 'Certificates'] as const
 type Tab = (typeof TABS)[number]
 // Certificates needs the laptop app, which the backup demo runs without.
 const SHOWN_TABS = BACKUP_MODE ? TABS.filter((t) => t !== 'Certificates') : TABS
@@ -44,11 +44,11 @@ export default function Demo() {
             {t}
           </button>
         ))}
+        <a className="subtabs-link" href="#/people">People →</a>
       </nav>
 
       {tab === 'Dashboard' && <Dashboard />}
       {tab === 'Control' && (BACKUP_MODE ? <Control /> : <SimpleControl />)}
-      {tab === 'Employees' && <Employees />}
       {tab === 'Attendance' && <Attendance />}
       {tab === 'Certificates' && <Certificates />}
     </div>

@@ -1,0 +1,424 @@
+// People: an attendance dashboard for everyone, or one person at a time.
+//
+// Two filters along the top (who, and over what time) drive everything below.
+//   Everyone   -> a summary, four key numbers, one row per person (click to
+//                 open them), and how many came in each day.
+//   One person -> their summary, four key numbers, a calendar of the days
+//                 they came in, a few highlights, and their hours each day.
+//
+// Data: the real attendance log from the store, or a made-up sample month
+// (peopleStats.sampleRecords) so there is something to explore before anyone
+// has scanned. The sample is always labelled as such.
+import { useMemo, useState, type FocusEvent, type PointerEvent } from 'react'
+import { displayName, useStore } from '../data/store'
+import { commandsBlockedReason, sendCommand } from '../data/commands'
+import {
+  ON_TIME_BY, SAMPLE_PEOPLE, addDays, applySlice, byDate, calendarDays, clockTime, dateKey, hoursText,
+  longestStreak, openDates, perPerson, personDays, sampleRecords, startOfDay, totals, type Slice,
+} from '../pages/peopleStats'
+import './people.css'
+
+type Source = 'sample' | 'live'
+type PeriodKey = '7' | '14' | '30' | 'all'
+
+const PERIODS: { key: PeriodKey; label: string; phrase: string }[] = [
+  { key: '7', label: 'Last week', phrase: 'in the last week' },
+  { key: '14', label: 'Last 2 weeks', phrase: 'in the last two weeks' },
+  { key: '30', label: 'Last month', phrase: 'in the last month' },
+  { key: 'all', label: 'Everything', phrase: 'so far' },
+]
+const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const ALL_DAYS = new Set([0, 1, 2, 3, 4, 5, 6])
+
+interface Tip { x: number; y: number; value: string; label: string }
+
+const msOf = (key: string) => new Date(key + 'T00:00').getTime()
+const shortDate = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+const dayOf = (key: string) => `${DAY_SHORT[new Date(msOf(key)).getDay()]} ${shortDate(msOf(key))}`
+const pct = (x: number | null) => (x === null ? '-' : `${Math.round(x * 100)}%`)
+
+export default function People() {
+  const attendance = useStore((s) => s.attendance)
+  const employees = useStore((s) => s.employees)
+  const nicknames = useStore((s) => s.nicknames)
+
+  const liveHasScans = attendance.some((r) => r.type === 'IN')
+  const [source, setSource] = useState<Source>(liveHasScans ? 'live' : 'sample')
+  const [period, setPeriod] = useState<PeriodKey>('30')
+  const [person, setPerson] = useState<number | null>(null) // null = everyone
+  const [tip, setTip] = useState<Tip | null>(null)
+
+  // ---------- the data ----------
+  const now = useMemo(() => Date.now(), [])
+  const records = useMemo(() => (source === 'sample' ? sampleRecords(now) : attendance), [source, attendance, now])
+  const allDays = useMemo(() => personDays(records), [records])
+
+  const nameOf = (id: number) => (source === 'sample' ? SAMPLE_PEOPLE[id] ?? `Person ${id}` : displayName(id, employees, nicknames))
+  const ids = useMemo(() => {
+    if (source === 'sample') return Object.keys(SAMPLE_PEOPLE).map(Number)
+    const set = new Set(Object.keys(employees).map(Number))
+    for (const d of allDays) set.add(d.id)
+    return [...set].sort((a, b) => a - b)
+  }, [source, employees, allDays])
+  const one = person !== null && ids.includes(person) ? person : null
+
+  // The sample ends yesterday; live data runs up to today.
+  const lastMs = source === 'sample' ? addDays(startOfDay(now), -1) : startOfDay(now)
+  const firstMs = period === 'all'
+    ? Math.min(lastMs, ...allDays.map((d) => msOf(d.date)))
+    : addDays(lastMs, -(Number(period) - 1))
+  const slice: Slice = { from: dateKey(firstMs), to: dateKey(lastMs), weekdays: ALL_DAYS, ids: null }
+
+  const everyone = applySlice(allDays, slice)
+  const days = one === null ? everyone : everyone.filter((d) => d.id === one)
+  const open = openDates(allDays, slice) // days anyone came in: "the doors were open"
+  const openSet = new Set(open)
+  const sum = totals(days)
+  const rows = perPerson(everyone, ids, open.length)
+  const mine = one === null ? null : rows.find((r) => r.id === one)!
+  const perDay = byDate(days)
+  const phrase = PERIODS.find((p) => p.key === period)!.phrase
+
+  // ---------- hover / focus tooltip ----------
+  function tipFor(value: string, label: string) {
+    const show = (x: number, y: number) => setTip({ x, y, value, label })
+    return {
+      tabIndex: 0,
+      'aria-label': `${label}: ${value}`,
+      onPointerMove: (e: PointerEvent) => show(e.clientX, e.clientY),
+      onPointerLeave: () => setTip(null),
+      onFocus: (e: FocusEvent<HTMLElement>) => {
+        const r = e.currentTarget.getBoundingClientRect()
+        show(r.left + r.width / 2, r.top)
+      },
+      onBlur: () => setTip(null),
+    }
+  }
+
+  // ---------- the story in a sentence or two ----------
+  let story: string
+  if (!days.length) {
+    story = one === null
+      ? 'Nobody came in during this time. Try a longer stretch.'
+      : `${nameOf(one)} didn't come in during this time. Try a longer stretch.`
+  } else if (one !== null && mine) {
+    story = `${nameOf(one)} came in on ${mine.personDays} of the ${open.length} days we were open ${phrase}, `
+      + `usually arriving around ${clockTime(mine.avgArrival)}`
+      + (mine.avgMinutes ? ` and staying for about ${hoursText(mine.avgMinutes)}.` : '.')
+  } else {
+    const typical = Math.round(days.length / open.length)
+    const star = rows[0]
+    story = `On a typical day, ${typical} of ${ids.length} people came in, most of them around ${clockTime(sum.avgArrival)}. `
+      + (star.personDays === open.length ? `${nameOf(star.id)} didn't miss a single day.`
+        : `${nameOf(star.id)} has the best record, in on ${star.personDays} of ${open.length} days.`)
+  }
+
+  // ---------- day by day (open days only) ----------
+  const dayMax = one !== null ? 10 * 60 : ids.length || 1
+  const dayTicks = one !== null ? [0, 4 * 60, 8 * 60] : [0, Math.round(dayMax / 2), dayMax]
+  const tickText = (v: number) => (one !== null ? `${v / 60} h` : String(v))
+
+  // ---------- highlights (one person) ----------
+  const highlights: { title: string; value: string; note: string }[] = []
+  if (one !== null && days.length && mine) {
+    const finished = days.filter((d) => d.minutes > 0)
+    const longest = finished.length ? finished.reduce((a, b) => (b.minutes > a.minutes ? b : a)) : null
+    const earliest = days.reduce((a, b) => (b.firstIn < a.firstIn ? b : a))
+    const run = longestStreak(days, one, open)
+    const off = open.length - mine.personDays
+    highlights.push(
+      { title: 'Earliest morning', value: clockTime(earliest.firstIn), note: dayOf(earliest.date) },
+      { title: 'Longest day', value: hoursText(longest?.minutes ?? null), note: longest ? dayOf(longest.date) : 'no finished days yet' },
+      { title: 'Longest run', value: `${run} ${run === 1 ? 'day' : 'days'}`, note: 'in a row, without missing one' },
+      { title: 'Days off', value: String(off), note: off === 0 ? 'never missed a day!' : 'everyone needs a breather' },
+    )
+  }
+
+  // ---------- calendar (one person): a row per week ----------
+  const cal = calendarDays(firstMs, lastMs)
+  const showWeekend = cal.some((c) => (c.dow === 0 || c.dow === 6) && openSet.has(c.date))
+  const cols = showWeekend ? [1, 2, 3, 4, 5, 6, 0] : [1, 2, 3, 4, 5]
+  const weeks: (typeof cal[number] | null)[][] = []
+  for (const c of cal) {
+    const col = cols.indexOf(c.dow)
+    if (col < 0) continue
+    if (!weeks.length || c.dow === 1) weeks.push(new Array(cols.length).fill(null))
+    weeks[weeks.length - 1][col] = c
+  }
+  const myDay = new Map(days.map((d) => [d.date, d]))
+
+  return (
+    <div className="people">
+      <section className="people-hero">
+        <div className="wrap">
+          <div className="kicker">People</div>
+          <h1>Who came in, and when</h1>
+          <p className="lead">See how everyone's days add up, or pick one person to see their month.</p>
+        </div>
+      </section>
+
+      <div className="wrap">
+        {/* ---------------- filters ---------------- */}
+        <div className="filters card">
+          <div className="filter">
+            <span className="filter-name">Who</span>
+            <div className="who">
+              <button className={one === null ? 'person on' : 'person'} onClick={() => setPerson(null)}>Everyone</button>
+              {ids.map((id) => (
+                <button key={id} className={one === id ? 'person on' : 'person'} onClick={() => setPerson(one === id ? null : id)}>
+                  {nameOf(id)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="filter">
+            <span className="filter-name">When</span>
+            <div className="seg">
+              {PERIODS.map((p) => (
+                <button key={p.key} className={period === p.key ? 'on' : ''} onClick={() => setPeriod(p.key)}>{p.label}</button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="people-note">
+          {source === 'sample' ? (
+            <>
+              <span>This is a <b>made-up month</b> for ten imaginary people, so you can try the dashboard.</span>
+              <button className="linkish" onClick={() => setSource('live')}>Show real scans instead</button>
+            </>
+          ) : (
+            <>
+              <span>Showing <b>real scans</b> from the scanner.</span>
+              <button className="linkish" onClick={() => setSource('sample')}>Show the sample month</button>
+            </>
+          )}
+        </div>
+
+        {source === 'live' && !liveHasScans ? (
+          <div className="card people-empty">
+            <h3>No check-ins yet</h3>
+            <p>
+              Once someone scans in on <a href="#/demo">See how it works</a>, their days will start filling in here.
+              Until then, the sample month shows what it will look like.
+            </p>
+            <button onClick={() => setSource('sample')}>Show the sample month</button>
+          </div>
+        ) : (
+          <>
+            {/* ---------------- summary ---------------- */}
+            <div className="summary">
+              {one !== null && (
+                <div className="summary-who">
+                  <span className="avatar-lg">{nameOf(one).slice(0, 1)}</span>
+                  <div>
+                    <h2>{nameOf(one)}</h2>
+                    <button className="linkish" onClick={() => setPerson(null)}>← Back to everyone</button>
+                  </div>
+                </div>
+              )}
+              <p className="people-story">{story}</p>
+            </div>
+
+            <div className="kpis">
+              <Kpi
+                label={one !== null ? 'Days in' : 'In on a typical day'}
+                value={one !== null ? String(mine?.personDays ?? 0) : open.length ? (days.length / open.length).toFixed(1) : '0'}
+                small={one !== null ? `of ${open.length}` : `of ${ids.length}`}
+              />
+              <Kpi label={one !== null ? 'Usually arrives' : 'Usual arrival'} value={clockTime(sum.avgArrival)} />
+              <Kpi label="Average day" value={hoursText(sum.avgMinutes)} />
+              <Kpi label={`Mornings in by ${clockTime(ON_TIME_BY)}`} value={pct(sum.onTimeShare)} />
+            </div>
+
+            {one === null ? (
+              /* ---------------- everyone: one row per person ---------------- */
+              <div className="card block">
+                <div className="block-head">
+                  <h3>Everyone's attendance</h3>
+                  <span className="muted">Most days first. Click someone to see their month.</span>
+                </div>
+                <ol className="roster">
+                  {rows.map((r) => (
+                    <li key={r.id}>
+                      <button className="roster-row" onClick={() => setPerson(r.id)}>
+                        <span className="roster-name">
+                          <span className="avatar-sm">{nameOf(r.id).slice(0, 1)}</span>
+                          {nameOf(r.id)}
+                        </span>
+                        <span className="roster-days">
+                          <span className="track"><span className="fill" style={{ width: `${(r.rate ?? 0) * 100}%` }} /></span>
+                          <span className="roster-count"><b>{r.personDays}</b> of {open.length} days</span>
+                        </span>
+                        <span className="roster-stat"><small>Arrives</small>{clockTime(r.avgArrival)}</span>
+                        <span className="roster-stat"><small>Average day</small>{hoursText(r.avgMinutes)}</span>
+                        <span className="chev" aria-hidden="true">›</span>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ) : (
+              /* ---------------- one person: calendar and highlights ---------------- */
+              <div className="person-grid">
+                <div className="card block">
+                  <div className="block-head">
+                    <h3>{nameOf(one)}'s calendar</h3>
+                    <span className="cal-legend">
+                      <span><i className="k in" />came in</span>
+                      <span><i className="k off" />day off</span>
+                      <span><i className="k closed" />closed</span>
+                    </span>
+                  </div>
+                  <div className="cal" style={{ gridTemplateColumns: `repeat(${cols.length}, minmax(0, 1fr))` }}>
+                    {cols.map((dow) => <span key={dow} className="cal-head">{DAY_SHORT[dow]}</span>)}
+                    {weeks.flat().map((c, i) => {
+                      if (!c) return <span key={`b${i}`} className="cal-day blank" />
+                      const d = myDay.get(c.date)
+                      const state = d ? 'in' : openSet.has(c.date) ? 'off' : 'closed'
+                      const dateText = new Date(c.ms).getDate() === 1 || i < cols.length ? shortDate(c.ms) : String(new Date(c.ms).getDate())
+                      return (
+                        <span
+                          key={c.date}
+                          className={`cal-day ${state}`}
+                          {...tipFor(
+                            d ? `in at ${clockTime(d.firstIn)}${d.minutes ? `, ${hoursText(d.minutes)}` : ''}` : state === 'off' ? 'day off' : 'closed',
+                            dayOf(c.date),
+                          )}
+                        >
+                          <span className="cal-date">{dateText}</span>
+                          {d && <span className="cal-time">{clockTime(d.firstIn).replace(' am', '')}</span>}
+                          {state === 'off' && <span className="cal-time">off</span>}
+                        </span>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                <div className="card block">
+                  <div className="block-head"><h3>Highlights</h3></div>
+                  <ul className="facts">
+                    {highlights.map((h) => (
+                      <li key={h.title}>
+                        <span className="fact-title">{h.title}</span>
+                        <span className="fact-value">{h.value}</span>
+                        <span className="fact-note">{h.note}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
+
+            {/* ---------------- day by day ---------------- */}
+            <div className="card block">
+              <div className="block-head">
+                <h3>{one !== null ? 'Hours each day' : 'How many came in each day'}</h3>
+                <span className="muted">Only days the doors were open. Hover a bar for details.</span>
+              </div>
+              <div className="col-chart">
+                <div className="axis">
+                  {dayTicks.map((t) => (
+                    <div key={t} className="tick" style={{ bottom: `${(t / dayMax) * 100}%` }}>
+                      <span>{tickText(t)}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="cols">
+                  {open.map((date) => {
+                    const v = perDay.get(date)
+                    const value = one !== null ? (v?.minutes ?? 0) : (v?.people ?? 0)
+                    const text = one !== null
+                      ? (v ? (v.minutes ? hoursText(v.minutes) : 'still inside') : 'day off')
+                      : `${value} of ${ids.length} came in`
+                    return (
+                      <div key={date} className="col-slot" {...tipFor(text, dayOf(date))}>
+                        <div className="col" style={{ height: `${Math.min(100, (value / dayMax) * 100)}%` }} />
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+              <div className="col-labels">
+                {open.map((date, i) => {
+                  const newWeek = i === 0 || new Date(msOf(date)).getDay() < new Date(msOf(open[i - 1])).getDay()
+                  return <span key={date}>{newWeek ? shortDate(msOf(date)) : ''}</span>
+                })}
+              </div>
+            </div>
+          </>
+        )}
+
+        {source === 'live' && ids.length > 0 && <Rename ids={ids} />}
+      </div>
+
+      {tip && (
+        <div className="chart-tip" style={{ left: tip.x, top: tip.y }} role="status">
+          <b>{tip.value}</b>
+          <span>{tip.label}</span>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Kpi({ label, value, small }: { label: string; value: string; small?: string }) {
+  return (
+    <div className="kpi">
+      <div className="kpi-value">
+        {value}
+        {small && <small> {small}</small>}
+      </div>
+      <div className="kpi-label">{label}</div>
+    </div>
+  )
+}
+
+/** Friendly names for the people the scanner knows (saved in this browser only). */
+function Rename({ ids }: { ids: number[] }) {
+  const employees = useStore((s) => s.employees)
+  const nicknames = useStore((s) => s.nicknames)
+  useStore((s) => s.protectedSeen) // re-render when the device starts taking commands
+  useStore((s) => s.connection)
+  const blocked = commandsBlockedReason()
+
+  return (
+    <details className="card rename">
+      <summary>Give someone a friendlier name</summary>
+      <p className="muted">
+        The scanner only knows people by number. Names you type here are kept in this browser and used everywhere on
+        the site.
+      </p>
+      <div className="rename-grid">
+        {ids.map((id) => (
+          <label key={id}>
+            <span>#{id} {employees[id]?.admin ? '(in charge)' : ''}</span>
+            {/* key: rebuild the box when the saved name changes elsewhere */}
+            <NicknameInput key={nicknames[id] ?? ''} id={id} saved={nicknames[id] ?? ''} placeholder={displayName(id, employees, {})} />
+          </label>
+        ))}
+      </div>
+      <button className="secondary" disabled={blocked !== null} title={blocked ?? ''} onClick={() => sendCommand('l')}>
+        Ask the scanner for its latest list
+      </button>
+    </details>
+  )
+}
+
+/** Text box that saves the name when you press Enter or leave the box. */
+function NicknameInput({ id, saved, placeholder }: { id: number; saved: string; placeholder: string }) {
+  const setNickname = useStore((s) => s.setNickname)
+  const [draft, setDraft] = useState(saved)
+  return (
+    <input
+      value={draft}
+      placeholder={placeholder}
+      maxLength={30}
+      onChange={(ev) => setDraft(ev.target.value)}
+      onBlur={() => setNickname(id, draft)}
+      onKeyDown={(ev) => {
+        if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur()
+      }}
+    />
+  )
+}

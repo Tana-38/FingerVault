@@ -1,11 +1,17 @@
-// The website shell: a top bar and two pages.
-//   #/       -> Home (what the project is)
-//   #/demo   -> Demo (the four live screens)
+// The website shell: a top bar and five pages.
+//   #/          -> Home (hello, why, and where to go next)
+//   #/features  -> Features (try a scan, what it does, one touch step by step)
+//   #/people    -> People (attendance dashboard, per person)
+//   #/story     -> Behind it (what it's made of, who built it)
+//   #/demo      -> Demo (the live screens)
 // The page is kept in the URL hash, so refresh and the Back button work.
 // <Toast /> is rendered once here so command replies show on every page.
 import { useEffect, useState } from 'react'
 import Home from './site/Home'
 import Demo from './site/Demo'
+import Features from './site/Features'
+import People from './site/People'
+import Story from './site/Story'
 import Toast from './pages/components/Toast'
 import LogoMark from './site/LogoMark'
 import { useStore } from './data/store'
@@ -14,10 +20,18 @@ import { DevReplaySource } from './data/DevReplaySource'
 import { BACKUP_MODE, BackupDemoSource } from './data/BackupDemoSource'
 import { restorePeople } from './data/laptopFingerprint'
 
-type Page = 'home' | 'demo'
+export type Page = 'home' | 'features' | 'people' | 'story' | 'demo'
+
+const NAV: { page: Page; label: string }[] = [
+  { page: 'home', label: 'Home' },
+  { page: 'features', label: 'Features' },
+  { page: 'people', label: 'People' },
+  { page: 'story', label: 'Behind it' },
+]
 
 function pageFromHash(): Page {
-  return window.location.hash.startsWith('#/demo') ? 'demo' : 'home'
+  const name = window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]
+  return (['features', 'people', 'story', 'demo'] as const).find((p) => p === name) ?? 'home'
 }
 
 export default function App() {
@@ -34,7 +48,7 @@ export default function App() {
   }, [])
 
   function go(to: Page) {
-    window.location.hash = to === 'demo' ? '#/demo' : '#/'
+    window.location.hash = to === 'home' ? '#/' : `#/${to}`
   }
 
   /** Start the simulated Uno if nothing is connected. */
@@ -71,13 +85,21 @@ export default function App() {
             </span>
           </button>
           <nav className="nav-links">
-            <button className={page === 'home' ? 'active' : ''} onClick={() => go('home')}>Home</button>
-            <button className={page === 'demo' ? 'active' : ''} onClick={startDemo}>See how it works</button>
+            {NAV.map((n) => (
+              <button key={n.page} className={page === n.page ? 'active' : ''} onClick={() => go(n.page)}>{n.label}</button>
+            ))}
+            <button className={page === 'demo' ? 'active nav-demo' : 'nav-demo'} onClick={startDemo}>See how it works</button>
           </nav>
         </div>
       </header>
 
-      <main>{page === 'home' ? <Home onStartDemo={startDemo} /> : <Demo />}</main>
+      <main>
+        {page === 'home' && <Home onStartDemo={startDemo} go={go} />}
+        {page === 'features' && <Features onStartDemo={startDemo} />}
+        {page === 'people' && <People />}
+        {page === 'story' && <Story onStartDemo={startDemo} />}
+        {page === 'demo' && <Demo />}
+      </main>
 
       <Toast />
     </>
