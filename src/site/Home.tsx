@@ -37,7 +37,6 @@ const TILES: Tile[] = [
   { big: '400 B', small: 'per protected fingerprint code', tone: 'pink' },
   { big: '25', small: 'sources in the survey' },
   { big: '0.02', small: 'score margin, zero wrong matches', tone: 'leaf' },
-  { big: '1978', small: 'the computer the Uno plays' },
 ]
 
 const EXPLORE: { page: Page; label: string }[] = [

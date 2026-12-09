@@ -66,7 +66,7 @@ function firmwareText(ev: AppEvent): { text: string; tone: Tone } | null {
     case 'InputMode':
       return { text: ev.mode === 'poll' ? 'Fingerprint: polling mode' : 'Fingerprint: touch IRQ (INT0)', tone: 'info' }
     case 'V86Started':
-      return { text: 'Log dump started (Virtual-8086 mode)', tone: 'info' }
+      return { text: 'Log dump started', tone: 'info' }
     case 'EmployeeLine':
       return { text: 'Employee list received', tone: 'info' }
     case 'BootStarted':

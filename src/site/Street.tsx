@@ -11,7 +11,7 @@ const FRAMES = [...(markup.match(/<svg class="ds-man"[\s\S]*?<\/svg>/)?.[0] ?? '
 
 const STOPS = [
   { name: 'The gate', role: 'One touch and the door opens' },
-  { name: 'The board', role: 'An Arduino Uno playing a 1978 computer' },
+  { name: 'The board', role: 'An Arduino Uno running the scanner' },
   { name: 'The register', role: 'Your time, written down for you' },
   { name: 'The office', role: 'Who is in, at a glance' },
   { name: 'The paper', role: 'The research behind it' },
@@ -50,7 +50,7 @@ function Stretch() {
       <rect x={350} y={80} width={170} height={70} />
       {Array.from({ length: 8 }, (_, i) => <line key={i} x1={362 + i * 20} y1={80} x2={362 + i * 20} y2={68} />)}
       <rect x={400} y={96} width={70} height={36} className="fill-leaf" />
-      <text x={435} y={119} textAnchor="middle" className="street-label">8086</text>
+      <text x={435} y={119} textAnchor="middle" className="street-label">UNO</text>
       {tree(560, 18)} {tree(600, 26)}
       {/* 3 the register: a long building with a clock */}
       <rect x={650} y={60} width={220} height={90} />

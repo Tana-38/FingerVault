@@ -83,12 +83,10 @@ function Code() {
         <span>Uno + C++</span>
       </div>
       <pre>
-        <div><span className="c">// only ring 0 may touch the records</span></div>
-        <div><span className="t">bool</span> <span className="f">requireRing0</span>() {'{'}</div>
-        <div>{'  '}<span className="k">if</span> (cpu.cpl == <span className="n">0</span>) <span className="k">return</span> <span className="n">true</span>;</div>
-        <div>{'  '}<span className="f">loadSeg</span>(SR_DS, SEL_KDATA); <span className="c">// #GP</span></div>
-        <div>{'  '}<span className="k">return</span> <span className="n">false</span>;</div>
-        <div>{'}'}</div>
+        <div><span className="c">// first tap = IN, next tap = OUT</span></div>
+        <div><span className="t">bool</span> <span className="f">goingIn</span> = !<span className="f">isInside</span>(id);</div>
+        <div><span className="f">setInside</span>(id, goingIn);</div>
+        <div>Serial.<span className="f">println</span>(goingIn ? <span className="n">":IN"</span> : <span className="n">":OUT"</span>);</div>
       </pre>
     </div>
   )

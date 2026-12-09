@@ -15,8 +15,8 @@ const PARTS = [
   },
   {
     title: 'The brain',
-    text: "A tiny Arduino Uno pretends to be a famous computer from 1978, complete with its strict rules about who's allowed to do what.",
-    chips: ['Real mode', 'Protected mode', 'Virtual-8086', 'Rings 0 and 3', 'GDT and segments', 'Interrupts', 'U/V dual pipeline'],
+    text: "A tiny Arduino Uno runs the show: it talks to the fingerprint sensor, checks who is allowed in, and keeps strict rules about who can change what.",
+    chips: ['Arduino Uno', 'R307S fingerprint sensor', 'Self-test on start', 'Permissions', 'Event log'],
   },
 ]
 

@@ -34,8 +34,8 @@ export default function Control() {
         {blocked && <div className="banner warn">Commands disabled: {blocked}</div>}
         {!blocked && cpl === 3 && mode === 'PM' && (
           <div className="banner warn">
-            You are in <b>ring 3</b>. Enroll, Clear and Wipe will raise a real <b>#GP</b> fault. That is the demo!
-            Scan the admin (key 1) to get 15 s of ring 0, then try again.
+            You have <b>user access</b>. Enroll, Clear and Wipe will be refused with a permission error. That is the demo!
+            Scan the admin (key 1) to get 15 s of admin access, then try again.
           </div>
         )}
         <div className="row">
@@ -55,7 +55,7 @@ export default function Control() {
         <h3>Register employee</h3>
         <div className="muted">
           Type the person's name, click Enroll, then put the same finger on the sensor twice (follow the LCD).
-          The name is saved for the ID the firmware assigns. Needs ring 0: scan the admin first.
+          The name is saved for the ID the firmware assigns. Needs admin access: scan the admin first.
         </div>
         <form
           className="row"

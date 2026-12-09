@@ -21,7 +21,7 @@ export interface CommandInfo {
 export const COMMANDS: Record<string, CommandInfo> = {
   e: { label: 'Enroll', replyTimeoutMs: 30000, hint: 'Ring 0 only. Waits up to ~25 s for a finger on the sensor.' },
   v: { label: 'Next LCD view', replyTimeoutMs: 0 },
-  d: { label: 'Log dump', replyTimeoutMs: 3000, hint: 'Runs the Virtual-8086 task that prints employees, events and counters.' },
+  d: { label: 'Log dump', replyTimeoutMs: 3000, hint: 'Prints the employees, events and counters.' },
   c: { label: 'Clear occupancy', replyTimeoutMs: 3000, hint: 'Ring 0 only.' },
   x: { label: 'Wipe sensor DB', replyTimeoutMs: 5000, hint: 'Ring 0 only. Deletes every fingerprint.' },
   p: { label: 'Toggle IRQ / polling', replyTimeoutMs: 3000 },

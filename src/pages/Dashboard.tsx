@@ -9,7 +9,7 @@ import { BACKUP_MODE } from '../data/BackupDemoSource'
 
 const FEED_LENGTH = 15
 
-const MODE_NAMES = { RM: 'Real mode', PM: 'Protected mode', VM: 'Virtual-8086' }
+const MODE_NAMES = { RM: 'Starting up', PM: 'Watching', VM: 'Log dump' }
 
 export default function Dashboard() {
   const mode = useStore((s) => s.mode)
@@ -27,7 +27,7 @@ export default function Dashboard() {
   const feed = useMemo(() => attendance.slice(-FEED_LENGTH).reverse(), [attendance])
   const last = attendance.at(-1)
 
-  // In Virtual-8086 mode the task always runs at ring 3.
+  // During a log dump the task always runs with user access.
   const ring = mode === 'VM' ? 3 : cpl
 
   return (
@@ -41,7 +41,7 @@ export default function Dashboard() {
           <div className="row">
             <span className="badge">{mode ? MODE_NAMES[mode] : 'Waiting'}</span>
             <span className={ring === 0 ? 'badge ring0' : 'badge'}>
-              {ring === null ? 'Ring -' : ring === 0 ? 'Ring 0 (admin)' : 'Ring 3 (user)'}
+              {ring === null ? 'Access -' : ring === 0 ? 'Admin access' : 'User access'}
             </span>
           </div>
           {mode === null && <div className="muted">Waiting for the device to start up.</div>}
