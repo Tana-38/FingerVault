@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AttendanceRecord } from '../types/employee'
 import {
-  applySlice, arrivalBins, clockTime, hoursText, longestStreak, openDates, perPerson, personDays, sampleRecords, totals,
+  DEPARTMENTS, SAMPLE_DEPT, SAMPLE_PEOPLE, applySlice, arrivalBins, clockTime, hoursText, longestStreak, openDates, perPerson, personDays, sampleRecords, totals,
 } from './peopleStats'
 
 const at = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).getTime()
@@ -68,5 +68,15 @@ describe('wording and sample data', () => {
     expect(a).toEqual(sampleRecords(now))
     expect(a.length).toBeGreaterThan(300)
     expect(personDays(a).some((d) => d.dow === 0 || d.dow === 6)).toBe(false)
+  })
+
+  it('has a fake company of 200-500 uniquely named people, each in a known department', () => {
+    const ids = Object.keys(SAMPLE_PEOPLE).map(Number)
+    expect(ids.length).toBeGreaterThanOrEqual(200)
+    expect(ids.length).toBeLessThanOrEqual(500)
+    expect(new Set(Object.values(SAMPLE_PEOPLE)).size).toBe(ids.length)
+    expect(ids.every((id) => DEPARTMENTS.includes(SAMPLE_DEPT[id]))).toBe(true)
+    const seen = new Set(personDays(sampleRecords(at(7, 12))).map((d) => d.id))
+    expect(seen.size).toBeGreaterThan(ids.length * 0.9) // nearly everyone shows up at least once
   })
 })

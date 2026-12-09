@@ -205,26 +205,26 @@ export function hoursText(minutes: number | null): string {
 
 // ------------------------------ sample month ------------------------------
 
-// Made-up people with their own habits, so the dashboard has something to
-// show before anyone has scanned. Always labelled as sample data on screen.
-export const SAMPLE_PEOPLE: Record<number, string> = {
-  1: 'Priya', 2: 'Asha', 3: 'Rahul', 4: 'Neha', 5: 'Arjun',
-  6: 'Kavya', 7: 'Rohan', 8: 'Sneha', 9: 'Vikram', 10: 'Meera',
-}
+// A made-up company, so the dashboard has something to show before anyone has
+// scanned. Always labelled as sample data on screen. Everything is seeded, so
+// the same people and habits appear on every visit.
+export const COMPANY = 'Northwind Logistics'
 
-//            show-up chance, usual arrival (min), wobble (min), usual stay (min)
-const HABITS: [number, number, number, number][] = [
-  [0.97, 8 * 60 + 35, 8, 9 * 60 + 5],   // Priya: first in, last out
-  [0.93, 8 * 60 + 55, 12, 8 * 60 + 20],
-  [0.82, 9 * 60 + 25, 22, 7 * 60 + 50], // Rahul: often a little late
-  [0.95, 8 * 60 + 50, 10, 8 * 60 + 30],
-  [0.88, 9 * 60 + 5, 15, 8 * 60 + 15],
-  [0.9, 8 * 60 + 45, 10, 8 * 60 + 40],
-  [0.76, 9 * 60 + 40, 25, 7 * 60 + 30], // Rohan: late riser
-  [0.96, 8 * 60 + 40, 7, 8 * 60 + 50],
-  [0.85, 9 * 60 + 10, 18, 8 * 60 + 5],
-  [0.92, 8 * 60 + 58, 12, 8 * 60 + 25],
+//   department, headcount, show-up chance, usual arrival (min), wobble (min), usual stay (min)
+const DEPARTMENTS_DEF: [string, number, number, number, number, number][] = [
+  ['Warehouse', 80, 0.9, 7 * 60 + 35, 12, 8 * 60 + 30],
+  ['Operations', 75, 0.92, 8 * 60 + 50, 14, 8 * 60 + 20],
+  ['Sales', 45, 0.86, 9 * 60 + 15, 22, 8 * 60],
+  ['Engineering', 42, 0.9, 9 * 60 + 25, 25, 8 * 60 + 40],
+  ['Customer Support', 32, 0.93, 8 * 60 + 55, 10, 8 * 60 + 10],
+  ['Maintenance', 18, 0.91, 8 * 60 + 5, 12, 8 * 60 + 30],
+  ['Finance', 12, 0.95, 9 * 60, 12, 8 * 60 + 15],
+  ['HR', 8, 0.96, 9 * 60 + 5, 10, 8 * 60 + 10],
 ]
+export const DEPARTMENTS = DEPARTMENTS_DEF.map((d) => d[0])
+
+const FIRST = ['Aarav', 'Aditi', 'Aisha', 'Ajay', 'Akash', 'Amit', 'Ananya', 'Anil', 'Anjali', 'Arjun', 'Asha', 'Ayaan', 'Deepak', 'Divya', 'Farah', 'Gaurav', 'Harsh', 'Ishaan', 'Isha', 'Imran', 'Jaya', 'Kabir', 'Kavya', 'Kiran', 'Krishna', 'Lakshmi', 'Manish', 'Meera', 'Mohan', 'Nandini', 'Neha', 'Nikhil', 'Pooja', 'Pranav', 'Priya', 'Rahul', 'Rajesh', 'Rekha', 'Rohan', 'Sana', 'Sanjay', 'Shreya', 'Siddharth', 'Sneha', 'Sunita', 'Suresh', 'Tanvi', 'Uma', 'Varun', 'Vikram', 'Yash', 'Zoya']
+const LAST = ['Agarwal', 'Bhat', 'Chavan', 'Desai', 'Deshmukh', 'Fernandes', 'Gupta', 'Iyer', 'Jadhav', 'Joshi', 'Kapoor', 'Khan', 'Kulkarni', 'Mehta', 'Menon', 'Mishra', 'More', 'Nair', 'Naik', 'Patel', 'Pawar', 'Rao', 'Reddy', 'Saxena', 'Shaikh', 'Sharma', 'Shetty', 'Singh', 'Sinha', 'Thakur', 'Verma', 'Yadav']
 
 /** Small seeded random generator, so the sample is the same on every visit. */
 function seeded(seed: number) {
@@ -238,7 +238,40 @@ function seeded(seed: number) {
   }
 }
 
-/** Six weeks of IN / OUT scans ending yesterday (weekdays only). */
+interface Habit { show: number; arrive: number; spread: number; stay: number }
+
+// Everyone gets their own habits, a little different from their department's.
+const people = (() => {
+  const rand = seeded(424242)
+  const names: Record<number, string> = {}
+  const dept: Record<number, string> = {}
+  const habits: Habit[] = []
+  const used = new Set<string>()
+  let id = 0
+  for (const [name, count, show, arrive, spread, stay] of DEPARTMENTS_DEF) {
+    for (let n = 0; n < count; n++) {
+      let full: string
+      do full = `${FIRST[Math.floor(rand() * FIRST.length)]} ${LAST[Math.floor(rand() * LAST.length)]}`
+      while (used.has(full))
+      used.add(full)
+      id++
+      names[id] = full
+      dept[id] = name
+      habits.push({
+        show: Math.min(0.99, Math.max(0.55, show + (rand() - 0.5) * 0.2)),
+        arrive: arrive + (rand() - 0.5) * 40,
+        spread: spread * (0.6 + rand() * 0.8),
+        stay: stay + (rand() - 0.5) * 60,
+      })
+    }
+  }
+  return { names, dept, habits }
+})()
+
+export const SAMPLE_PEOPLE: Record<number, string> = people.names
+export const SAMPLE_DEPT: Record<number, string> = people.dept
+
+/** Six weeks of IN / OUT scans for the whole company, ending yesterday (weekdays only). */
 export function sampleRecords(now: number, weeks = 6): AttendanceRecord[] {
   const rand = seeded(20261207)
   const wobble = (size: number) => (rand() + rand() + rand() - 1.5) * size * 1.4 // soft bell curve
@@ -249,7 +282,7 @@ export function sampleRecords(now: number, weeks = 6): AttendanceRecord[] {
     const day = addDays(today, -back)
     const dow = new Date(day).getDay()
     if (dow === 0 || dow === 6) continue // closed at weekends
-    HABITS.forEach(([show, arrive, spread, stay], i) => {
+    people.habits.forEach(({ show, arrive, spread, stay }, i) => {
       if (rand() > show) return // a day off
       const id = i + 1
       const inMin = Math.round(arrive + wobble(spread))

@@ -167,3 +167,8 @@
 @media (prefers-reduced-motion: reduce) {
   .col, .fill { transition: none; }
 }
+
+/* ---------------- big sample company ---------------- */
+.who select { max-width: 100%; min-width: 220px; }
+.roster-dept { font-weight: 400; color: var(--muted); font-size: 0.8rem; margin-left: 4px; }
+.more { display: block; margin: 12px auto 4px; }

@@ -13,7 +13,7 @@ import { useMemo, useState, type FocusEvent, type PointerEvent } from 'react'
 import { displayName, useStore } from '../data/store'
 import { commandsBlockedReason, sendCommand } from '../data/commands'
 import {
-  ON_TIME_BY, SAMPLE_PEOPLE, addDays, applySlice, byDate, calendarDays, clockTime, dateKey, hoursText,
+  COMPANY, DEPARTMENTS, ON_TIME_BY, SAMPLE_DEPT, SAMPLE_PEOPLE, addDays, applySlice, byDate, calendarDays, clockTime, dateKey, hoursText,
   longestStreak, openDates, perPerson, personDays, sampleRecords, startOfDay, totals, type Slice,
 } from '../pages/peopleStats'
 import './people.css'
@@ -29,6 +29,7 @@ const PERIODS: { key: PeriodKey; label: string; phrase: string }[] = [
 ]
 const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const ALL_DAYS = new Set([0, 1, 2, 3, 4, 5, 6])
+const PAGE = 25 // roster rows shown at a time
 
 interface Tip { x: number; y: number; value: string; label: string }
 
@@ -46,6 +47,8 @@ export default function People() {
   const [source, setSource] = useState<Source>(liveHasScans ? 'live' : 'sample')
   const [period, setPeriod] = useState<PeriodKey>('30')
   const [person, setPerson] = useState<number | null>(null) // null = everyone
+  const [dept, setDept] = useState('') // sample company only; '' = every department
+  const [shown, setShown] = useState(PAGE)
   const [tip, setTip] = useState<Tip | null>(null)
 
   // ---------- the data ----------
@@ -55,11 +58,11 @@ export default function People() {
 
   const nameOf = (id: number) => (source === 'sample' ? SAMPLE_PEOPLE[id] ?? `Person ${id}` : displayName(id, employees, nicknames))
   const ids = useMemo(() => {
-    if (source === 'sample') return Object.keys(SAMPLE_PEOPLE).map(Number)
+    if (source === 'sample') return Object.keys(SAMPLE_PEOPLE).map(Number).filter((id) => !dept || SAMPLE_DEPT[id] === dept)
     const set = new Set(Object.keys(employees).map(Number))
     for (const d of allDays) set.add(d.id)
     return [...set].sort((a, b) => a - b)
-  }, [source, employees, allDays])
+  }, [source, employees, allDays, dept])
   const one = person !== null && ids.includes(person) ? person : null
 
   // The sample ends yesterday; live data runs up to today.
@@ -67,7 +70,7 @@ export default function People() {
   const firstMs = period === 'all'
     ? Math.min(lastMs, ...allDays.map((d) => msOf(d.date)))
     : addDays(lastMs, -(Number(period) - 1))
-  const slice: Slice = { from: dateKey(firstMs), to: dateKey(lastMs), weekdays: ALL_DAYS, ids: null }
+  const slice: Slice = { from: dateKey(firstMs), to: dateKey(lastMs), weekdays: ALL_DAYS, ids: source === 'sample' && dept ? new Set(ids) : null }
 
   const everyone = applySlice(allDays, slice)
   const days = one === null ? everyone : everyone.filter((d) => d.id === one)
@@ -164,13 +167,29 @@ export default function People() {
             <span className="filter-name">Who</span>
             <div className="who">
               <button className={one === null ? 'person on' : 'person'} onClick={() => setPerson(null)}>Everyone</button>
-              {ids.map((id) => (
+              {ids.length > 12 ? (
+                <select aria-label="Pick a person" value={one ?? ''} onChange={(e) => setPerson(e.target.value ? Number(e.target.value) : null)}>
+                  <option value="">Pick one of {ids.length} people…</option>
+                  {ids.map((id) => <option key={id} value={id}>{nameOf(id)}{source === 'sample' ? ` (${SAMPLE_DEPT[id]})` : ''}</option>)}
+                </select>
+              ) : ids.map((id) => (
                 <button key={id} className={one === id ? 'person on' : 'person'} onClick={() => setPerson(one === id ? null : id)}>
                   {nameOf(id)}
                 </button>
               ))}
             </div>
           </div>
+          {source === 'sample' && (
+            <div className="filter">
+              <span className="filter-name">Team</span>
+              <div className="who">
+                <select aria-label="Pick a department" value={dept} onChange={(e) => { setDept(e.target.value); setShown(PAGE) }}>
+                  <option value="">All departments</option>
+                  {DEPARTMENTS.map((d) => <option key={d} value={d}>{d}</option>)}
+                </select>
+              </div>
+            </div>
+          )}
           <div className="filter">
             <span className="filter-name">When</span>
             <div className="seg">
@@ -184,7 +203,7 @@ export default function People() {
         <div className="people-note">
           {source === 'sample' ? (
             <>
-              <span>This is a <b>made-up month</b> for ten imaginary people, so you can try the dashboard.</span>
+              <span>This is a <b>made-up month</b> for {COMPANY}, an imaginary company of {Object.keys(SAMPLE_PEOPLE).length} people, so you can try the dashboard.</span>
               <button className="linkish" onClick={() => setSource('live')}>Show real scans instead</button>
             </>
           ) : (
@@ -239,12 +258,13 @@ export default function People() {
                   <span className="muted">Most days first. Click someone to see their month.</span>
                 </div>
                 <ol className="roster">
-                  {rows.map((r) => (
+                  {rows.slice(0, shown).map((r) => (
                     <li key={r.id}>
                       <button className="roster-row" onClick={() => setPerson(r.id)}>
                         <span className="roster-name">
                           <span className="avatar-sm">{nameOf(r.id).slice(0, 1)}</span>
                           {nameOf(r.id)}
+                          {source === 'sample' && <small className="roster-dept">{SAMPLE_DEPT[r.id]}</small>}
                         </span>
                         <span className="roster-days">
                           <span className="track"><span className="fill" style={{ width: `${(r.rate ?? 0) * 100}%` }} /></span>
@@ -257,6 +277,11 @@ export default function People() {
                     </li>
                   ))}
                 </ol>
+                {rows.length > shown && (
+                  <button className="linkish more" onClick={() => setShown(shown + PAGE)}>
+                    Show {Math.min(PAGE, rows.length - shown)} more ({rows.length - shown} not shown)
+                  </button>
+                )}
               </div>
             ) : (
               /* ---------------- one person: calendar and highlights ---------------- */
