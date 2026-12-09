@@ -22,9 +22,9 @@ const PARTS = [
 
 const TEAM = [
   { initial: 'V', name: 'Viral', role: 'Built the scanner and taught it to think' },
-  { initial: 'H', name: 'Harshu', role: 'Shaped the app and drew how it all fits together' },
+  { initial: 'H', name: 'Harshali', role: 'Shaped the app and drew how it all fits together' },
   { initial: 'T', name: 'Tanaya', role: 'Connected the scanner to this website and built the everyday screens' },
-  { initial: 'S', name: 'Shreenath', role: 'Team member' }, // TODO: Shreenath's role
+  { initial: 'S', name: 'Shreenath', role: 'Research and Documentation with a vast knowledge of Literature review' }, // TODO: Shreenath's role
 ]
 
 export default function Story({ onStartDemo }: Props) {
