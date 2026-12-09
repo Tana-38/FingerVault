@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 260" width="900" height="260">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b0f1a"/><stop offset="1" stop-color="#1a1033"/>
+    </linearGradient>
+    <linearGradient id="ln" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#a78bfa"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#22d3ee" stop-opacity="0"/>
+      <stop offset=".5" stop-color="#22d3ee" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#22d3ee" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="fp"><rect x="90" y="50" width="120" height="160"/></clipPath>
+  </defs>
+  <rect width="900" height="260" rx="18" fill="url(#bg)"/>
+  <g fill="#22d3ee" opacity=".12">
+    <circle cx="780" cy="40" r="3"><animate attributeName="opacity" values=".1;.6;.1" dur="3s" repeatCount="indefinite"/></circle>
+    <circle cx="840" cy="120" r="2"><animate attributeName="opacity" values=".1;.6;.1" dur="4s" repeatCount="indefinite"/></circle>
+    <circle cx="700" cy="210" r="2.5"><animate attributeName="opacity" values=".1;.6;.1" dur="2.5s" repeatCount="indefinite"/></circle>
+  </g>
+  <!-- fingerprint rings -->
+  <g fill="none" stroke="url(#ln)" stroke-width="3" stroke-linecap="round" transform="translate(150 130)">
+    <path d="M-50 40 C-50 -20 -30 -60 0 -60 C30 -60 50 -20 50 40"><animate attributeName="stroke-dasharray" values="0 400;400 0" dur="2.4s" fill="freeze"/></path>
+    <path d="M-38 50 C-38 -10 -22 -45 0 -45 C22 -45 38 -10 38 50"><animate attributeName="stroke-dasharray" values="0 400;400 0" dur="2.4s" begin=".2s" fill="freeze"/></path>
+    <path d="M-26 55 C-26 0 -14 -30 0 -30 C14 -30 26 0 26 55"><animate attributeName="stroke-dasharray" values="0 400;400 0" dur="2.4s" begin=".4s" fill="freeze"/></path>
+    <path d="M-14 60 C-14 10 -7 -15 0 -15 C7 -15 14 10 14 60"><animate attributeName="stroke-dasharray" values="0 400;400 0" dur="2.4s" begin=".6s" fill="freeze"/></path>
+    <path d="M0 -2 L0 62"><animate attributeName="stroke-dasharray" values="0 100;100 0" dur="1.6s" begin=".8s" fill="freeze"/></path>
+  </g>
+  <!-- scan beam -->
+  <g clip-path="url(#fp)">
+    <rect x="80" width="140" height="40" fill="url(#beam)">
+      <animate attributeName="y" values="40;190;40" dur="3s" repeatCount="indefinite"/>
+    </rect>
+  </g>
+  <text x="270" y="125" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="68" font-weight="800" fill="#f8fafc">Finger<tspan fill="url(#ln)">Vault</tspan></text>
+  <text x="272" y="168" font-family="Consolas,Menlo,monospace" font-size="20" fill="#94a3b8">
+    <tspan>touch in. touch out. nobody sneaks a change past it.</tspan>
+    <animate attributeName="opacity" values="0;1" dur="1.2s" begin="1s" fill="freeze"/>
+  </text>
+  <rect x="272" y="185" width="10" height="22" fill="#22d3ee"><animate attributeName="opacity" values="1;0;1" dur="1s" repeatCount="indefinite"/></rect>
+</svg>
