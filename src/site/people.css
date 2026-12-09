@@ -172,3 +172,15 @@
 .who select { max-width: 100%; min-width: 220px; }
 .roster-dept { font-weight: 400; color: var(--muted); font-size: 0.8rem; margin-left: 4px; }
 .more { display: block; margin: 12px auto 4px; }
+
+/* ---------------- role views ---------------- */
+.role-bar { display: grid; gap: 12px; margin-top: -18px; position: relative; padding: 16px 20px; }
+.role-bar + .filters { margin-top: 12px; }
+.role-blurb { margin: 0; font-size: 0.9rem; color: var(--muted); }
+.role-blurb i { color: var(--olive-deep); }
+.attn { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
+.attn h5 { margin: 0 0 8px; font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--olive-deep); }
+.attn ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.attn li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px dashed var(--card-border); }
+.attn li small { color: var(--muted); }
+.block-head .small { margin-left: auto; padding: 4px 12px; font-size: 0.85rem; }

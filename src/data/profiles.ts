@@ -147,13 +147,13 @@ export function checkSummary(p: Pick<Profile, 'cv' | 'certificates'>): { total: 
   return { total: all.length, open, text: all.length === 0 ? 'Nothing to check' : open === 0 ? `All ${all.length} checks done` : `${open} of ${all.length} checks still open` }
 }
 
-/** Company-wide leave and pay figures for the People dashboard. */
-export function companyLeave(ids: number[]) {
+/** Company-wide leave and pay figures for the People dashboard. `get` says where each profile comes from (edits included). */
+export function companyLeave(ids: number[], get: (id: number) => Profile = profileFor) {
   let over = 0
   let total = 0
   let taken = 0
   for (const id of ids) {
-    const p = profileFor(id)
+    const p = get(id)
     const r = leaveResult(p.leave, p.salary)
     taken += r.approved + p.leave.unapproved
     if (r.deduct) { over++; total += r.deduction }
@@ -161,3 +161,19 @@ export function companyLeave(ids: number[]) {
   return { people: ids.length, avgTaken: ids.length ? taken / ids.length : 0, over, total }
 }
 
+/** What HR should look at first: the biggest pay deductions, and people with checks that could not be confirmed. */
+export function attention(ids: number[], get: (id: number) => Profile = profileFor) {
+  const deductions: { id: number; amount: number; days: number }[] = []
+  const flagged: { id: number; count: number }[] = []
+  for (const id of ids) {
+    const p = get(id)
+    const r = leaveResult(p.leave, p.salary)
+    if (r.deduct) deductions.push({ id, amount: r.deduction, days: r.unpaidDays })
+    const count = [...p.cv.jobs, ...p.certificates].filter((x) => x.check === 'Could not verify').length
+    if (count) flagged.push({ id, count })
+  }
+  return {
+    deductions: deductions.sort((a, b) => b.amount - a.amount).slice(0, 5),
+    flagged: flagged.sort((a, b) => b.count - a.count || a.id - b.id).slice(0, 5),
+  }
+}

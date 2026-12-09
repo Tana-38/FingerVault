@@ -307,3 +307,9 @@
 .cert-row { display: grid; grid-template-columns: 2fr 2fr 90px minmax(0, 2fr) auto; gap: 8px; align-items: center; margin-bottom: 8px; }
 @media (max-width: 720px) { .cert-row { grid-template-columns: 1fr 1fr; } }
 .vault-enroll .note { margin: 0; font-size: 0.85rem; color: var(--muted); }
+
+/* ---------------- real vs sample, editing ---------------- */
+.real-tag { margin-left: 8px; font-size: 0.68rem; font-weight: 700; padding: 1px 8px; border-radius: 99px; background: var(--ink); color: var(--accent-text); vertical-align: middle; }
+.vault-views { justify-content: flex-start; margin: 0 0 12px; }
+.pf-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+.vault-list li > .ep { grid-column: 1 / -1; }

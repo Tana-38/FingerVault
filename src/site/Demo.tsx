@@ -9,9 +9,10 @@ import { reduced } from './motion'
 import { useStore } from '../data/store'
 import ConfirmDialog from '../pages/components/ConfirmDialog'
 import ProfilePanel from './ProfilePanel'
+import EditPerson from './EditPerson'
 import type { Certificate, Job, Profile } from '../data/profiles'
 import {
-  browserDb, nextFreeSlot, PracticeSensor, PRACTICE_CAPACITY, resetPractice, SerialSensor, supabaseDb,
+  browserDb, nextFreeSlot, PracticeSensor, PRACTICE_CAPACITY, sampleIdOf, resetPractice, SerialSensor, supabaseDb,
   type AccessLog, type Db, type NewPerson, type Person, type Sensor, type SensorEvents,
 } from '../data/vault'
 import './vault.css'
@@ -61,6 +62,8 @@ export default function Demo() {
   const [people, setPeople] = useState<Person[]>([])
   const [q, setQ] = useState('') // People tab search
   const [shown, setShown] = useState(PAGE)
+  const [view, setView] = useState<'all' | 'mine' | 'sample'>('all') // which people the list shows
+  const [editing, setEditing] = useState<Person['id'] | null>(null)
   const [logs, setLogs] = useState<AccessLog[]>([])
   const [result, setResult] = useState<Result | null>(null)
   // The background flashes green when something works and red when it fails.
@@ -90,8 +93,12 @@ export default function Demo() {
   }))
   const [sensor, setSensor] = useState<Sensor>(() => new PracticeSensor(ev))
   const practice = sensor instanceof PracticeSensor
+  // "My data" is everyone who is not part of the made-up company: the real people copied from Supabase, and anyone added here.
+  const mineCount = people.filter((p) => sampleIdOf(p) === null).length
+  const showChips = mineCount > 0 && mineCount < people.length
+  const inView = view === 'all' || !showChips ? people : people.filter((p) => (sampleIdOf(p) === null) === (view === 'mine'))
   const needle = q.trim().toLowerCase()
-  const matching = needle ? people.filter((p) => [p.full_name, p.emp_code, p.department, p.designation, ...hiringText(p)].some((t) => t.toLowerCase().includes(needle))) : people
+  const matching = needle ? inView.filter((p) => [p.full_name, p.emp_code, p.department, p.designation, ...hiringText(p)].some((t) => t.toLowerCase().includes(needle))) : inView
 
   async function refresh() {
     try {
@@ -102,6 +109,8 @@ export default function Demo() {
       toast('Could not read the records: ' + errText(e), 'error')
     }
   }
+  // People copied in from Supabase have prints the practice sensor should recognise too.
+  useEffect(() => { if (sensor instanceof PracticeSensor) sensor.adopt(people.map((p) => p.fp_id)) }, [people, sensor])
   useEffect(() => {
     let current = true
     Promise.all([db.people(), db.logs()])
@@ -373,6 +382,13 @@ export default function Demo() {
         {tab === 'people' && (
           <div className="vault-people">
             {people.length === 0 && <p className="vault-empty">No one is enrolled yet. Start on the Enroll tab.</p>}
+            {showChips && (
+              <div className="chips vault-views" role="group" aria-label="Which people to show">
+                {([['all', `Everyone (${people.length})`], ['mine', `My data (${mineCount})`], ['sample', `Sample company (${people.length - mineCount})`]] as const).map(([k, label]) => (
+                  <button key={k} className={view === k ? 'chip on' : 'chip'} onClick={() => { setView(k); setShown(PAGE) }}>{label}</button>
+                ))}
+              </div>
+            )}
             {people.length > PAGE && (
               <input className="vault-search" type="search" placeholder="Search name, code, skill, certificate or past employer…" aria-label="Search people"
                 value={q} onChange={(e) => { setQ(e.target.value); setShown(PAGE) }} />
@@ -387,7 +403,7 @@ export default function Demo() {
                 >
                   <span className="avatar">{initials(p.full_name)}</span>
                   <div className="who">
-                    <b>{p.full_name}</b>
+                    <b>{p.full_name}{p.origin === 'supabase' && <span className="real-tag" title="Copied from your Supabase">Real</span>}</b>
                     <small>{[p.emp_code, p.designation, p.department].filter(Boolean).join(' · ')}</small>
                   </div>
                   <span className="blood" title="Blood group">{p.blood_group || '–'}</span>
@@ -401,9 +417,28 @@ export default function Demo() {
                   ) : (
                     <button className="secondary small" onClick={(e) => { e.stopPropagation(); setAskDelete(p.id) }}>Remove</button>
                   )}
-                  {selected === p.id && (p.profile
-                    ? <ProfilePanel profile={p.profile} />
-                    : <p className="pf-note">No CV or leave details for this person. The Supabase table only holds the basic record.</p>)}
+                  {selected === p.id && (editing === p.id ? (
+                    <EditPerson
+                      person={p}
+                      scope="hr"
+                      onCancel={() => setEditing(null)}
+                      onSave={async (patch) => {
+                        await db.update(p.id, patch)
+                        setEditing(null)
+                        toast(`${patch.full_name ?? p.full_name} was updated.`, 'ok')
+                        await refresh()
+                      }}
+                    />
+                  ) : (
+                    <>
+                      <div className="pf-actions" onClick={(e) => e.stopPropagation()}>
+                        <button className="secondary small" onClick={() => setEditing(p.id)}>Edit details</button>
+                      </div>
+                      {p.profile
+                        ? <ProfilePanel profile={p.profile} />
+                        : <p className="pf-note">No CV or leave details yet. Press Edit details to add them (kept in this browser; the Supabase table only holds the basic record).</p>}
+                    </>
+                  ))}
                 </li>
               ))}
             </ul>

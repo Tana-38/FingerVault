@@ -9,18 +9,27 @@
 // Data: the real attendance log from the store, or a made-up sample month
 // (peopleStats.sampleRecords) so there is something to explore before anyone
 // has scanned. The sample is always labelled as such.
-import { useMemo, useState, type FocusEvent, type PointerEvent } from 'react'
+import { useEffect, useMemo, useState, type FocusEvent, type PointerEvent } from 'react'
 import { displayName, useStore } from '../data/store'
 import { commandsBlockedReason, sendCommand } from '../data/commands'
 import {
-  COMPANY, DEPARTMENTS, ON_TIME_BY, SAMPLE_DEPT, SAMPLE_PEOPLE, addDays, applySlice, byDate, calendarDays, clockTime, dateKey, hoursText,
+  COMPANY, ON_TIME_BY, SAMPLE_DEPT, SAMPLE_PEOPLE, addDays, applySlice, byDate, calendarDays, clockTime, dateKey, hoursText,
   longestStreak, openDates, perPerson, personDays, sampleRecords, startOfDay, totals, type Slice,
 } from '../pages/peopleStats'
 import ProfilePanel from './ProfilePanel'
-import { PAID_ALLOWANCE, companyLeave, profileFor, rupees } from '../data/profiles'
+import EditPerson, { type EditScope } from './EditPerson'
+import { PAID_ALLOWANCE, attention, companyLeave, profileFor, rupees, type Profile } from '../data/profiles'
+import { browserDb, loadBrowserPeople, sampleIdOf, type NewPerson, type Person } from '../data/vault'
 import './people.css'
 
 type Source = 'sample' | 'live'
+// Which view of the dashboard. A demo switch, not a login: it shows what each kind of user would see.
+type Role = 'hr' | 'manager' | 'employee'
+const ROLES: { key: Role; label: string; blurb: string }[] = [
+  { key: 'hr', label: 'HR', blurb: 'Sees everyone, including pay, leave, background checks and who needs attention. Can edit anyone.' },
+  { key: 'manager', label: 'Manager', blurb: 'Sees their own team only: attendance, leave days, CVs and certificates. No salary or pay deductions. Read only.' },
+  { key: 'employee', label: 'Employee', blurb: 'Sees only their own days, leave, pay and CV. Can update their own contact details, CV and certificates.' },
+]
 type PeriodKey = '7' | '14' | '30' | 'all'
 
 const PERIODS: { key: PeriodKey; label: string; phrase: string }[] = [
@@ -52,28 +61,50 @@ export default function People() {
   const [dept, setDept] = useState('') // sample company only; '' = every department
   const [shown, setShown] = useState(PAGE)
   const [tip, setTip] = useState<Tip | null>(null)
+  const [role, setRole] = useState<Role>(() => (['hr', 'manager', 'employee'].includes(localStorage.getItem('fv_role') ?? '') ? localStorage.getItem('fv_role') as Role : 'hr'))
+  const [me, setMe] = useState(1)               // employee view: whose view this is
+  const [myTeam, setMyTeam] = useState('Operations') // manager view: which team they manage
+  const [editing, setEditing] = useState(false)
+  const [edits, setEdits] = useState(0)          // bumped after a save, so the sample company is read again
+  useEffect(() => localStorage.setItem('fv_role', role), [role])
 
   // ---------- the data ----------
   const [now] = useState(Date.now) // fixed for the visit, so the sample month stays put
   const records = useMemo(() => (source === 'sample' ? sampleRecords(now) : attendance), [source, attendance, now])
   const allDays = useMemo(() => personDays(records), [records])
 
-  const nameOf = (id: number) => (source === 'sample' ? SAMPLE_PEOPLE[id] ?? `Person ${id}` : displayName(id, employees, nicknames))
+  // The made-up company as it is in this browser, so edits made here or on the Demo page show up everywhere.
+  const company = useMemo(() => {
+    const m = new Map<number, Person>()
+    for (const p of loadBrowserPeople()) { const id = sampleIdOf(p); if (id !== null) m.set(id, p) }
+    return m
+  }, [edits]) // eslint-disable-line react-hooks/exhaustive-deps -- `edits` only says "read the browser again"
+  const sample = source === 'sample'
+  const effRole: Role = sample ? role : 'hr' // pay, CVs and leave exist for the sample company only
+  const nameOf = (id: number) => (sample ? company.get(id)?.full_name ?? SAMPLE_PEOPLE[id] ?? `Person ${id}` : displayName(id, employees, nicknames))
+  const deptOf = (id: number) => company.get(id)?.department ?? SAMPLE_DEPT[id]
+  const profileOf = (id: number): Profile => company.get(id)?.profile ?? profileFor(id)
+  const departments = useMemo(() => [...new Set([...company.values()].map((p) => p.department).filter(Boolean))].sort(), [company])
+  const shownDept = effRole === 'manager' ? myTeam : effRole === 'employee' ? '' : dept
+  const allIds = useMemo(() => [...company.keys()].sort((a, b) => a - b), [company])
   const ids = useMemo(() => {
-    if (source === 'sample') return Object.keys(SAMPLE_PEOPLE).map(Number).filter((id) => !dept || SAMPLE_DEPT[id] === dept)
+    if (sample) return allIds.filter((id) => !shownDept || company.get(id)?.department === shownDept)
     const set = new Set(Object.keys(employees).map(Number))
     for (const d of allDays) set.add(d.id)
     return [...set].sort((a, b) => a - b)
-  }, [source, employees, allDays, dept])
-  const one = person !== null && ids.includes(person) ? person : null
-  const leaveSum = useMemo(() => (source === 'sample' ? companyLeave(ids) : null), [source, ids])
+  }, [sample, allIds, company, shownDept, employees, allDays])
+  const meId = allIds.includes(me) ? me : allIds[0]
+  const one = effRole === 'employee' ? (meId ?? null) : person !== null && ids.includes(person) ? person : null
+  const leaveSum = useMemo(() => (sample ? companyLeave(ids, profileOf) : null), [sample, ids, company]) // eslint-disable-line react-hooks/exhaustive-deps
+  const attn = useMemo(() => (sample && effRole === 'hr' ? attention(ids, profileOf) : null), [sample, effRole, ids, company]) // eslint-disable-line react-hooks/exhaustive-deps
+  const canEdit: EditScope | null = !sample || one === null ? null : effRole === 'hr' ? 'hr' : effRole === 'employee' ? 'self' : null
 
   // The sample ends yesterday; live data runs up to today.
   const lastMs = source === 'sample' ? addDays(startOfDay(now), -1) : startOfDay(now)
   const firstMs = period === 'all'
     ? Math.min(lastMs, ...allDays.map((d) => msOf(d.date)))
     : addDays(lastMs, -(Number(period) - 1))
-  const slice: Slice = { from: dateKey(firstMs), to: dateKey(lastMs), weekdays: ALL_DAYS, ids: source === 'sample' && dept ? new Set(ids) : null }
+  const slice: Slice = { from: dateKey(firstMs), to: dateKey(lastMs), weekdays: ALL_DAYS, ids: sample ? new Set(ids) : null }
 
   const everyone = applySlice(allDays, slice)
   const days = one === null ? everyone : everyone.filter((d) => d.id === one)
@@ -158,37 +189,77 @@ export default function People() {
       <section className="people-hero">
         <div className="wrap">
           <div className="kicker">People</div>
-          <h1 data-lines>Who came in, and when</h1>
-          <p className="lead">See how everyone's days add up, or pick one person to see their month.</p>
+          <h1 data-lines>{effRole === 'employee' ? 'Your days, leave and pay' : effRole === 'manager' ? `${myTeam}: who came in, and when` : 'Who came in, and when'}</h1>
+          <p className="lead">{effRole === 'employee'
+            ? 'Your attendance, leave balance and records, in one place.'
+            : effRole === 'manager' ? 'See how your team\'s days add up, or pick one person to see their month.'
+            : 'See how everyone\'s days add up, or pick one person to see their month.'}</p>
         </div>
       </section>
 
       <div className="wrap">
+        {/* ---------------- who is looking ---------------- */}
+        {sample && (
+          <div className="card role-bar">
+            <div className="filter">
+              <span className="filter-name">View as</span>
+              <div className="seg" role="group" aria-label="View as">
+                {ROLES.map((r) => (
+                  <button key={r.key} className={role === r.key ? 'on' : ''} onClick={() => { setRole(r.key); setPerson(null); setEditing(false); setShown(PAGE) }}>{r.label}</button>
+                ))}
+              </div>
+            </div>
+            {effRole === 'manager' && (
+              <div className="filter">
+                <span className="filter-name">Team</span>
+                <div className="who">
+                  <select aria-label="Team you manage" value={myTeam} onChange={(e) => { setMyTeam(e.target.value); setPerson(null); setShown(PAGE) }}>
+                    {departments.map((d) => <option key={d} value={d}>{d}</option>)}
+                  </select>
+                </div>
+              </div>
+            )}
+            {effRole === 'employee' && (
+              <div className="filter">
+                <span className="filter-name">You are</span>
+                <div className="who">
+                  <select aria-label="Which employee you are" value={meId} onChange={(e) => { setMe(Number(e.target.value)); setEditing(false) }}>
+                    {allIds.map((id) => <option key={id} value={id}>{nameOf(id)} ({deptOf(id)})</option>)}
+                  </select>
+                </div>
+              </div>
+            )}
+            <p className="role-blurb">{ROLES.find((r) => r.key === role)!.blurb} <i>This is a demo switch, not a login.</i></p>
+          </div>
+        )}
+
         {/* ---------------- filters ---------------- */}
         <div className="filters card">
-          <div className="filter">
-            <span className="filter-name">Who</span>
-            <div className="who">
-              <button className={one === null ? 'person on' : 'person'} onClick={() => setPerson(null)}>Everyone</button>
-              {ids.length > 12 ? (
-                <select aria-label="Pick a person" value={one ?? ''} onChange={(e) => setPerson(e.target.value ? Number(e.target.value) : null)}>
-                  <option value="">Pick one of {ids.length} people…</option>
-                  {ids.map((id) => <option key={id} value={id}>{nameOf(id)}{source === 'sample' ? ` (${SAMPLE_DEPT[id]})` : ''}</option>)}
-                </select>
-              ) : ids.map((id) => (
-                <button key={id} className={one === id ? 'person on' : 'person'} onClick={() => setPerson(one === id ? null : id)}>
-                  {nameOf(id)}
-                </button>
-              ))}
+          {effRole !== 'employee' && (
+            <div className="filter">
+              <span className="filter-name">Who</span>
+              <div className="who">
+                <button className={one === null ? 'person on' : 'person'} onClick={() => setPerson(null)}>Everyone</button>
+                {ids.length > 12 ? (
+                  <select aria-label="Pick a person" value={one ?? ''} onChange={(e) => setPerson(e.target.value ? Number(e.target.value) : null)}>
+                    <option value="">Pick one of {ids.length} people…</option>
+                    {ids.map((id) => <option key={id} value={id}>{nameOf(id)}{sample ? ` (${deptOf(id)})` : ''}</option>)}
+                  </select>
+                ) : ids.map((id) => (
+                  <button key={id} className={one === id ? 'person on' : 'person'} onClick={() => setPerson(one === id ? null : id)}>
+                    {nameOf(id)}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-          {source === 'sample' && (
+          )}
+          {sample && effRole === 'hr' && (
             <div className="filter">
               <span className="filter-name">Team</span>
               <div className="who">
                 <select aria-label="Pick a department" value={dept} onChange={(e) => { setDept(e.target.value); setShown(PAGE) }}>
                   <option value="">All departments</option>
-                  {DEPARTMENTS.map((d) => <option key={d} value={d}>{d}</option>)}
+                  {departments.map((d) => <option key={d} value={d}>{d}</option>)}
                 </select>
               </div>
             </div>
@@ -235,7 +306,7 @@ export default function People() {
                   <span className="avatar-lg">{nameOf(one).slice(0, 1)}</span>
                   <div>
                     <h2>{nameOf(one)}</h2>
-                    <button className="linkish" onClick={() => setPerson(null)}>← Back to everyone</button>
+                    {effRole !== 'employee' && <button className="linkish" onClick={() => { setPerson(null); setEditing(false) }}>← Back to everyone</button>}
                   </div>
                 </div>
               )}
@@ -262,10 +333,39 @@ export default function People() {
                 <div className="kpis">
                   <Kpi label="Average days off" value={leaveSum.avgTaken.toFixed(1)} small="per person" />
                   <Kpi label="Over the paid allowance" value={String(leaveSum.over)} small={`of ${leaveSum.people}`} />
-                  <Kpi label="Salary to deduct" value={rupees(leaveSum.total)} />
+                  {effRole === 'hr' && <Kpi label="Salary to deduct" value={rupees(leaveSum.total)} />}
                   <Kpi label="Paid days a year" value={String(PAID_ALLOWANCE)} />
                 </div>
-                <p className="muted">Open anyone to see their CV, certificates, leave and whether their pay is cut.</p>
+                <p className="muted">Open anyone to see their CV, certificates, leave{effRole === 'hr' ? ' and whether their pay is cut' : ''}.</p>
+              </div>
+            )}
+
+            {attn && one === null && (
+              <div className="card block">
+                <div className="block-head">
+                  <h3>Needs HR's attention</h3>
+                  <span className="muted">Click a name to open their file.</span>
+                </div>
+                <div className="attn">
+                  <div>
+                    <h5>Biggest pay deductions</h5>
+                    {attn.deductions.length === 0 ? <p className="muted">None.</p> : (
+                      <ol>{attn.deductions.map((d) => (
+                        <li key={d.id}><button className="linkish" onClick={() => setPerson(d.id)}>{nameOf(d.id)}</button>
+                          <span>{rupees(d.amount)} <small>for {d.days} unpaid {d.days === 1 ? 'day' : 'days'}</small></span></li>
+                      ))}</ol>
+                    )}
+                  </div>
+                  <div>
+                    <h5>Checks that could not be verified</h5>
+                    {attn.flagged.length === 0 ? <p className="muted">None.</p> : (
+                      <ol>{attn.flagged.map((d) => (
+                        <li key={d.id}><button className="linkish" onClick={() => setPerson(d.id)}>{nameOf(d.id)}</button>
+                          <span>{d.count} <small>{d.count === 1 ? 'item' : 'items'}</small></span></li>
+                      ))}</ol>
+                    )}
+                  </div>
+                </div>
               </div>
             )}
 
@@ -283,7 +383,7 @@ export default function People() {
                         <span className="roster-name">
                           <span className="avatar-sm">{nameOf(r.id).slice(0, 1)}</span>
                           {nameOf(r.id)}
-                          {source === 'sample' && <small className="roster-dept">{SAMPLE_DEPT[r.id]}</small>}
+                          {sample && <small className="roster-dept">{deptOf(r.id)}</small>}
                         </span>
                         <span className="roster-days">
                           <span className="track"><span className="fill" style={{ width: `${(r.rate ?? 0) * 100}%` }} /></span>
@@ -307,7 +407,7 @@ export default function People() {
               <div className="person-grid">
                 <div className="card block">
                   <div className="block-head">
-                    <h3>{nameOf(one)}'s calendar</h3>
+                    <h3>{effRole === 'employee' ? 'Your calendar' : `${nameOf(one)}'s calendar`}</h3>
                     <span className="cal-legend">
                       <span><i className="k in" />came in</span>
                       <span><i className="k off" />day off</span>
@@ -354,13 +454,28 @@ export default function People() {
               </div>
             )}
 
-            {source === 'sample' && one !== null && (
+            {sample && one !== null && (
               <div className="card block">
                 <div className="block-head">
-                  <h3>{nameOf(one)}'s file</h3>
-                  <span className="muted">{SAMPLE_DEPT[one]} · CV, certificates, background checks, leave and pay</span>
+                  <h3>{effRole === 'employee' ? 'Your file' : `${nameOf(one)}'s file`}</h3>
+                  <span className="muted">{deptOf(one)} · CV, certificates, {effRole === 'manager' ? 'background checks and leave' : 'background checks, leave and pay'}</span>
+                  {canEdit && !editing && <button className="secondary small" onClick={() => setEditing(true)}>Edit details</button>}
                 </div>
-                <ProfilePanel profile={profileFor(one)} />
+                {editing && canEdit && company.get(one) ? (
+                  <EditPerson
+                    key={one}
+                    person={company.get(one)!}
+                    scope={canEdit}
+                    onCancel={() => setEditing(false)}
+                    onSave={async (patch: Partial<NewPerson>) => {
+                      await browserDb().update(company.get(one)!.id, patch)
+                      setEditing(false)
+                      setEdits((n) => n + 1)
+                    }}
+                  />
+                ) : (
+                  <ProfilePanel profile={profileOf(one)} showPay={effRole !== 'manager'} />
+                )}
               </div>
             )}
 

@@ -1,0 +1,17 @@
+/* Edit form for one person. Shared by the Demo People tab and the People dashboard. */
+.ep { background: #fff; border: 1px solid var(--card-border); border-radius: 14px; padding: 16px 18px; margin-top: 8px; cursor: default; }
+.ep h4 { margin: 0 0 8px; color: var(--ink); }
+.ep h5 { margin: 16px 0 8px; font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--olive-deep); }
+.ep-note { margin: 0 0 10px; font-size: 0.85rem; color: var(--muted); }
+.ep-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.ep-four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ep-grid label { display: grid; gap: 4px; font-size: 0.82rem; font-weight: 600; color: var(--ink); }
+.ep-grid .wide { grid-column: 1 / -1; }
+.ep-grid input { padding: 8px 10px; font-weight: 400; width: 100%; }
+.ep-item { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--card-border); font-size: 0.9rem; }
+.ep-item > span { flex: 1; min-width: 0; }
+.ep-item small { color: var(--muted); }
+.ep-new { margin: 8px 0; }
+.ep-error { color: var(--red); margin: 10px 0 0; }
+.ep-actions { display: flex; gap: 8px; margin-top: 16px; }
+@media (max-width: 640px) { .ep-grid, .ep-four { grid-template-columns: 1fr 1fr; } }

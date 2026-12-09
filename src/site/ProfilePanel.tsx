@@ -17,7 +17,7 @@ function FileLink({ name, url }: { name?: string; url?: string }) {
 }
 
 /** The leave a person has taken this year, and whether their pay is cut. */
-export function LeavePay({ profile }: { profile: Profile }) {
+export function LeavePay({ profile, showPay = true }: { profile: Profile; showPay?: boolean }) {
   const { leave, salary } = profile
   const r = leaveResult(leave, salary)
   const used = Math.min(100, (r.approved / PAID_ALLOWANCE) * 100)
@@ -34,12 +34,16 @@ export function LeavePay({ profile }: { profile: Profile }) {
         <li><small>Earned</small><b>{leave.earned}</b></li>
         <li><small>Off, not approved</small><b>{leave.unapproved}</b></li>
         <li><small>Unpaid days</small><b>{r.unpaidDays}</b></li>
-        <li><small>Monthly salary</small><b>{salary ? rupees(salary) : '–'}</b></li>
+        {showPay && <li><small>Monthly salary</small><b>{salary ? rupees(salary) : '–'}</b></li>}
       </ul>
-      <p className={r.deduct ? 'pf-verdict cut' : 'pf-verdict'}>
-        <b>{r.deduct ? 'Deduct salary: Yes' : 'Deduct salary: No'}</b> {r.verdict}
-      </p>
-      <p className="pf-rule">Rule: {PAID_ALLOWANCE} paid days a year. Days past that, and days off nobody approved, are unpaid at salary ÷ 26 a day.</p>
+      {showPay ? (
+        <>
+          <p className={r.deduct ? 'pf-verdict cut' : 'pf-verdict'}>
+            <b>{r.deduct ? 'Deduct salary: Yes' : 'Deduct salary: No'}</b> {r.verdict}
+          </p>
+          <p className="pf-rule">Rule: {PAID_ALLOWANCE} paid days a year. Days past that, and days off nobody approved, are unpaid at salary ÷ 26 a day.</p>
+        </>
+      ) : <p className="pf-rule">Pay and deductions are only shown to HR and to the employee.</p>}
     </section>
   )
 }
@@ -53,7 +57,7 @@ export function CvAndCerts({ profile }: { profile: Profile }) {
     <>
       <section className="pf-block">
         <h4>CV <small>{cv.years} {cv.years === 1 ? 'year' : 'years'} of experience · joined {profile.joined}</small></h4>
-        <p className="pf-line muted">Past jobs: {jobSum.text}. Overall: {sum.text}.</p>
+        {sum.total > 0 && <p className="pf-line muted">Past jobs: {jobSum.text}. Overall: {sum.text}.</p>}
         <p className="pf-line"><b>{cv.headline}</b></p>
         {cv.education && <p className="pf-line muted">{cv.education}</p>}
         {cv.skills.length > 0 && <p className="pf-tags">{cv.skills.map((s) => <span key={s}>{s}</span>)}</p>}
@@ -86,11 +90,11 @@ export function CvAndCerts({ profile }: { profile: Profile }) {
   )
 }
 
-export default function ProfilePanel({ profile }: { profile: Profile }) {
+export default function ProfilePanel({ profile, showPay = true }: { profile: Profile; showPay?: boolean }) {
   return (
     <div className="pf" onClick={(e) => e.stopPropagation()}>
       <CvAndCerts profile={profile} />
-      <LeavePay profile={profile} />
+      <LeavePay profile={profile} showPay={showPay} />
     </div>
   )
 }

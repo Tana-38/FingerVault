@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkSummary, companyLeave, leaveResult, profileFor, rupees } from './profiles'
+import { attention, checkSummary, companyLeave, leaveResult, profileFor, rupees } from './profiles'
 import { SAMPLE_PEOPLE } from '../pages/peopleStats'
 
 const ids = Object.keys(SAMPLE_PEOPLE).map(Number)
@@ -76,5 +76,15 @@ describe('sample profiles', () => {
     const allOk = { cv: { ...base.cv, jobs: [{ ...base.cv.jobs[0], check: 'Verified' as const }] }, certificates: [] }
     expect(checkSummary(allOk).text).toBe('All 1 checks done')
     expect(checkSummary({ ...allOk, certificates: [{ ...base.certificates[0], check: 'Pending' }] }).text).toBe('1 of 2 checks still open')
+  })
+
+  it('lists what HR should look at first, worst first, and can use edited profiles', () => {
+    const a = attention(ids)
+    expect(a.deductions).toHaveLength(5)
+    expect(a.deductions.every((d, i) => i === 0 || a.deductions[i - 1].amount >= d.amount)).toBe(true)
+    expect(a.flagged.length).toBeGreaterThan(0)
+    const edited = (id: number) => (id === 1 ? { ...profileFor(1), salary: 1_000_000, leave: { casual: 0, sick: 0, earned: 0, unapproved: 30 } } : profileFor(id))
+    expect(attention(ids, edited).deductions[0]).toMatchObject({ id: 1, days: 30 }) // an edit to one person moves them to the top
+    expect(companyLeave(ids, edited).total).toBeGreaterThan(companyLeave(ids).total)
   })
 })

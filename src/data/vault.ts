@@ -30,6 +30,8 @@ export interface Person {
   emergency_contact_phone: string
   /** CV, certificates, leave and pay. Kept in this browser only: the Supabase table has no columns for it. */
   profile?: Profile
+  /** 'supabase' = copied from the user's real database, as opposed to the made-up company. */
+  origin?: 'supabase'
 }
 export type NewPerson = Omit<Person, 'id'>
 
@@ -162,7 +164,9 @@ export class SerialSensor implements Sensor {
 }
 
 /** Slots on the practice sensor: room for the whole sample company plus new people. */
-export const PRACTICE_CAPACITY = 512
+export const PRACTICE_CAPACITY = 1400
+/** The made-up company sits on slots 1001+, so it never clashes with a real sensor's slots (1-999). */
+export const SYNTHETIC_SLOT_BASE = 1000
 const SLOTS_KEY = 'fv_demo_slots'
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -180,6 +184,9 @@ export class PracticeSensor implements Sensor {
     try { saved = JSON.parse(localStorage.getItem(SLOTS_KEY) ?? 'null') ?? saved } catch { /* keep sample */ }
     this.slots = new Set(saved)
   }
+
+  /** Practice: know these slots too (people copied in from Supabase have prints the sensor should recognise). */
+  adopt(slots: number[]) { for (const x of slots) this.slots.add(x) }
 
   /** Practice: put this slot's finger on the glass (null = a stranger). */
   touch(slot: number | null) { this.finger = slot }
@@ -241,6 +248,7 @@ export interface Db {
   people(): Promise<Person[]>
   add(p: NewPerson): Promise<void>
   remove(id: Person['id']): Promise<void>
+  update(id: Person['id'], patch: Partial<NewPerson>): Promise<void>
   logs(): Promise<AccessLog[]>
   log(entry: { fp_id: number | null; employee_id: Person['id'] | null; result: AccessLog['result']; confidence: number | null }): Promise<void>
 }
@@ -252,18 +260,41 @@ export function supabaseDb(url: string, key: string): Db {
   async function call(path: string, init: RequestInit = {}) {
     const r = await fetch(base + path, {
       ...init,
-      headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...(init.headers as Record<string, string>) },
     })
     const text = await r.text()
     const body = text ? JSON.parse(text) : null
     if (!r.ok) throw new Error(body?.message ?? `Database error ${r.status}`)
     return body
   }
+  const row = (id: Person['id']) => `employees?id=eq.${encodeURIComponent(String(id))}`
+  // The table has no columns for CV, leave or pay, so those stay in this browser, keyed by the person's id.
+  const profiles = () => load<Record<string, Profile>>(PROFILES_KEY, {})
+  const setProfile = (id: Person['id'], p: Profile | undefined) => {
+    const all = profiles()
+    if (p) all[String(id)] = p
+    else delete all[String(id)]
+    localStorage.setItem(PROFILES_KEY, JSON.stringify(all))
+  }
   return {
     kind: 'supabase',
-    people: () => call('employees?select=*&order=fp_id'),
-    add: ({ profile: _profile, ...basic }) => call('employees', { method: 'POST', body: JSON.stringify(basic) }), // no profile column to hold it
-    remove: (id) => call(`employees?id=eq.${encodeURIComponent(String(id))}`, { method: 'DELETE' }),
+    people: async () => {
+      const rows: Person[] = await call('employees?select=*&order=fp_id')
+      const all = profiles()
+      const people = rows.map((r) => ({ ...r, profile: all[String(r.id)] }))
+      // Keep a copy, so these people can still be shown when only the Arduino is connected.
+      localStorage.setItem(REAL_KEY, JSON.stringify(people.map((p) => ({ ...p, origin: 'supabase' }))))
+      return people
+    },
+    add: async ({ profile, ...basic }) => {
+      const made = await call('employees', { method: 'POST', body: JSON.stringify(basic), headers: { Prefer: 'return=representation' } })
+      if (profile && made?.[0]?.id !== undefined) setProfile(made[0].id, profile)
+    },
+    update: async (id, { profile, ...basic }) => {
+      if (Object.keys(basic).length) await call(row(id), { method: 'PATCH', body: JSON.stringify(basic) })
+      if (profile) setProfile(id, profile)
+    },
+    remove: async (id) => { await call(row(id), { method: 'DELETE' }); setProfile(id, undefined) },
     log: (e) => call('access_logs', { method: 'POST', body: JSON.stringify(e) }),
     logs: async () => {
       const rows: (AccessLog & { employees: { full_name: string } | null })[] =
@@ -274,11 +305,13 @@ export function supabaseDb(url: string, key: string): Db {
 }
 
 const PEOPLE_KEY = 'fv_demo_people'
+const REAL_KEY = 'fv_real_people'     // a copy of the people in the user's Supabase, refreshed whenever it is read
+const PROFILES_KEY = 'fv_profiles'    // CV, leave and pay for Supabase people
 const LOGS_KEY = 'fv_demo_logs'
 
 // The same fictional company as the People dashboard (Northwind Logistics), with
-// emergency details made up per person. Everyone sits on the sensor slot equal to
-// their number there. Seeded, so it is identical on every visit.
+// emergency details made up per person. Everyone sits on slot 1000 + their number
+// there. Seeded, so it is identical on every visit.
 const TITLES: Record<string, string[]> = {
   Warehouse: ['Picker', 'Packer', 'Forklift operator', 'Inventory clerk', 'Shift supervisor'],
   Operations: ['Coordinator', 'Dispatcher', 'Route planner', 'Analyst', 'Operations manager'],
@@ -302,7 +335,7 @@ function buildCompany(): Person[] {
     const dept = SAMPLE_DEPT[id]
     const last = full.split(' ')[1]
     return {
-      id: `n${id}`, fp_id: id, emp_code: `NW-${String(id).padStart(4, '0')}`, full_name: full,
+      id: `n${id}`, fp_id: SYNTHETIC_SLOT_BASE + id, emp_code: `NW-${String(id).padStart(4, '0')}`, full_name: full,
       department: dept, designation: pick(TITLES[dept]), phone: phone(), blood_group: pick(BLOOD_MIX),
       allergies: rand() < 0.15 ? pick(ALLERGIES) : '', medical_conditions: rand() < 0.1 ? pick(CONDITIONS) : '',
       emergency_contact_name: `${pick(FIRST_NAMES)} ${last}`, emergency_contact_phone: phone(), profile: profileFor(id),
@@ -315,18 +348,37 @@ function load<T>(key: string, fallback: T): T {
   try { return JSON.parse(localStorage.getItem(key) ?? 'null') ?? fallback } catch { return fallback }
 }
 
-/** Practice database kept in this browser. Starts with two sample people. */
+/** The sample company's own number (the one the People dashboard uses), or null for anyone else. */
+export function sampleIdOf(p: Pick<Person, 'id'>): number | null {
+  const m = /^n(\d+)$/.exec(String(p.id))
+  return m ? +m[1] : null
+}
+
+/** Everyone in this browser: the copy of the real Supabase people, then the made-up company and anyone added by hand. */
+export function loadBrowserPeople(): Person[] {
+  return [...load<Person[]>(REAL_KEY, []), ...load<Person[]>(PEOPLE_KEY, SAMPLE_PEOPLE)].sort((a, b) => a.fp_id - b.fp_id)
+}
+
+/** Practice database kept in this browser: the made-up company plus a copy of the real Supabase people, if any. */
 export function browserDb(): Db {
-  const people = () => load<Person[]>(PEOPLE_KEY, SAMPLE_PEOPLE)
-  const save = (p: Person[]) => localStorage.setItem(PEOPLE_KEY, JSON.stringify(p))
+  const own = () => load<Person[]>(PEOPLE_KEY, SAMPLE_PEOPLE)
+  const real = () => load<Person[]>(REAL_KEY, [])
+  const saveOwn = (p: Person[]) => localStorage.setItem(PEOPLE_KEY, JSON.stringify(p))
+  const saveReal = (p: Person[]) => localStorage.setItem(REAL_KEY, JSON.stringify(p))
+  // Apply to the real copy if the person is in it, otherwise to the rest.
+  function change(id: Person['id'], f: (list: Person[]) => Person[]) {
+    if (real().some((p) => p.id === id)) saveReal(f(real()))
+    else saveOwn(f(own()))
+  }
   return {
     kind: 'browser',
-    people: async () => [...people()].sort((a, b) => a.fp_id - b.fp_id),
-    add: async (p) => save([...people(), { ...p, id: Date.now() }]),
-    remove: async (id) => save(people().filter((p) => p.id !== id)),
+    people: async () => loadBrowserPeople(),
+    add: async (p) => saveOwn([...own(), { ...p, id: Date.now() }]),
+    remove: async (id) => change(id, (l) => l.filter((p) => p.id !== id)),
+    update: async (id, patch) => change(id, (l) => l.map((p) => (p.id === id ? { ...p, ...patch } : p))),
     logs: async () => load<AccessLog[]>(LOGS_KEY, []),
     log: async (e) => {
-      const name = people().find((p) => p.id === e.employee_id)?.full_name ?? null
+      const name = loadBrowserPeople().find((p) => p.id === e.employee_id)?.full_name ?? null
       const entry: AccessLog = { id: Date.now(), created_at: new Date().toISOString(), fp_id: e.fp_id, result: e.result, confidence: e.confidence, name }
       localStorage.setItem(LOGS_KEY, JSON.stringify([entry, ...load<AccessLog[]>(LOGS_KEY, [])].slice(0, 12)))
     },
@@ -342,5 +394,5 @@ export function nextFreeSlot(people: Pick<Person, 'fp_id'>[], capacity: number):
 
 /** Clears the practice sensor and database back to the two sample people. */
 export function resetPractice() {
-  for (const k of [SLOTS_KEY, PEOPLE_KEY, LOGS_KEY]) localStorage.removeItem(k)
+  for (const k of [SLOTS_KEY, PEOPLE_KEY, LOGS_KEY]) localStorage.removeItem(k) // the copy of the real people stays
 }
