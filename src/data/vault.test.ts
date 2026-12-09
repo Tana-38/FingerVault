@@ -35,7 +35,7 @@ describe('practice mode', () => {
   it('matches only enrolled fingers', async () => {
     const s = new PracticeSensor(quiet, 0)
     s.touch(1)
-    expect(await s.send('VERIFY')).toMatch(/^MATCH:1:\d+$/)
+    expect(await s.send('VERIFY')).toMatch(/^MATCH:1:\d+:IN$/)
     s.touch(9)
     expect(await s.send('VERIFY')).toBe('NOMATCH')
     expect(await s.send('ENROLL:9')).toBe('OK:ENROLL:9')
@@ -43,6 +43,18 @@ describe('practice mode', () => {
     expect(await s.send('VERIFY')).toMatch(/^MATCH:9:/)
     expect(await s.send('DELETE:9')).toBe('OK:DELETE:9')
     expect(await s.send('VERIFY')).toBe('NOMATCH')
+  })
+
+  it('first tap is IN, second is OUT, third is IN again, per person', async () => {
+    const s = new PracticeSensor(quiet, 0)
+    const dir = async (slot: number) => { s.touch(slot); return (await s.send('VERIFY')).split(':')[3] }
+    expect(await dir(1)).toBe('IN')
+    expect(await dir(2)).toBe('IN') // someone else is tracked separately
+    expect(await dir(1)).toBe('OUT')
+    expect(await dir(1)).toBe('IN')
+    await s.send('DELETE:1')
+    await s.send('ENROLL:1')
+    expect(await dir(1)).toBe('IN') // a deleted person starts fresh
   })
 
   it('keeps people and names the log', async () => {

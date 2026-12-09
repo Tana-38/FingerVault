@@ -15,7 +15,7 @@ import {
 import './vault.css'
 
 type Tab = 'scan' | 'enroll' | 'people'
-type Result = { kind: 'granted'; person: Person; score: number } | { kind: 'denied' } | { kind: 'orphan'; slot: number }
+type Result = { kind: 'granted'; person: Person; score: number; dir?: 'IN' | 'OUT' } | { kind: 'denied' } | { kind: 'orphan'; slot: number }
 type PadState = 'idle' | 'busy' | 'granted' | 'denied'
 
 const TABS: { id: Tab; label: string }[] = [
@@ -111,10 +111,10 @@ export default function Demo() {
         pulse('bad')
         await db.log({ fp_id: null, employee_id: null, result: 'NOMATCH', confidence: null })
       } else if (res.startsWith('MATCH:')) {
-        const [, id, score] = res.split(':')
+        const [, id, score, dir] = res.split(':') // dir is missing on older firmware
         const person = (await db.people()).find((p) => p.fp_id === +id)
         await db.log({ fp_id: +id, employee_id: person?.id ?? null, result: 'MATCH', confidence: +score })
-        setResult(person ? { kind: 'granted', person, score: +score } : { kind: 'orphan', slot: +id })
+        setResult(person ? { kind: 'granted', person, score: +score, dir: dir === 'IN' || dir === 'OUT' ? dir : undefined } : { kind: 'orphan', slot: +id })
         pulse(person ? 'ok' : 'bad')
       } else {
         toast('The scan failed: ' + res, 'error')
@@ -465,7 +465,7 @@ function ResultCard({ result }: { result: Result | null }) {
   return (
     <article ref={card} className="vault-card granted">
       <div className="vault-card-top" data-pop>
-        <span className="badge">Identified</span>
+        <span className="badge">{result.dir ? `Marked ${result.dir}` : 'Identified'}</span>
         <small>match score {result.score}</small>
       </div>
       <h2 data-pop>{p.full_name}</h2>

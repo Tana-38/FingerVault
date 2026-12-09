@@ -8,7 +8,8 @@
 //
 // Arduino protocol (one line each way):
 //   sends    PING  INFO  VERIFY  ENROLL:<id>  DELETE:<id>  EMPTY
-//   replies  OK:...  ERR:...  MATCH:<id>:<score>  NOMATCH  INFO:<cap>:<count>:<level>
+//   replies  OK:...  ERR:...  MATCH:<id>:<score>:<IN|OUT>  NOMATCH  INFO:<cap>:<count>:<level>
+//            (first tap of a finger is IN, the next is OUT, then IN again)
 //   anytime  MSG:<text>  READY:<cap>  PONG  BTN:<0-3>
 import { LineSplitter } from './WebSerialSource'
 
@@ -165,6 +166,7 @@ export class PracticeSensor implements Sensor {
   readonly capacity = 127
   private finger: number | null = null
   private slots: Set<number>
+  private inside = new Set<number>() // like the Uno: everyone starts OUT, so the first tap is IN
   private busy = false
 
   constructor(private ev: Pick<SensorEvents, 'onMsg' | 'onTraffic'>, private speed = 1) {
@@ -200,7 +202,11 @@ export class PracticeSensor implements Sensor {
     if (name === 'VERIFY') {
       await this.say('Place your finger on the sensor', 1100)
       await this.say('Reading the print...', 700)
-      if (this.finger !== null && this.slots.has(this.finger)) return `MATCH:${this.finger}:${80 + Math.floor(Math.random() * 120)}`
+      if (this.finger !== null && this.slots.has(this.finger)) {
+        const goingIn = !this.inside.delete(this.finger) // delete() is true when they were inside
+        if (goingIn) this.inside.add(this.finger)
+        return `MATCH:${this.finger}:${80 + Math.floor(Math.random() * 120)}:${goingIn ? 'IN' : 'OUT'}`
+      }
       return 'NOMATCH'
     }
     if (name === 'ENROLL') {
@@ -213,8 +219,8 @@ export class PracticeSensor implements Sensor {
       this.save()
       return `OK:ENROLL:${id}`
     }
-    if (name === 'DELETE') { this.slots.delete(id); this.save(); return `OK:DELETE:${id}` }
-    if (name === 'EMPTY') { this.slots.clear(); this.save(); return 'OK:EMPTY' }
+    if (name === 'DELETE') { this.slots.delete(id); this.inside.delete(id); this.save(); return `OK:DELETE:${id}` }
+    if (name === 'EMPTY') { this.slots.clear(); this.inside.clear(); this.save(); return 'OK:EMPTY' }
     if (name === 'INFO') return `INFO:${this.capacity}:${this.slots.size}:3`
     return 'ERR:UNKNOWN'
   }
