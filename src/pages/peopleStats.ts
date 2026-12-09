@@ -246,6 +246,7 @@ const people = (() => {
   const names: Record<number, string> = {}
   const dept: Record<number, string> = {}
   const habits: Habit[] = []
+  const showRate: Record<number, number> = {}
   const used = new Set<string>()
   let id = 0
   for (const [name, count, show, arrive, spread, stay] of DEPARTMENTS_DEF) {
@@ -257,19 +258,23 @@ const people = (() => {
       id++
       names[id] = full
       dept[id] = name
+      const myShow = Math.min(0.99, Math.max(0.55, show + (rand() - 0.5) * 0.2))
+      showRate[id] = myShow
       habits.push({
-        show: Math.min(0.99, Math.max(0.55, show + (rand() - 0.5) * 0.2)),
+        show: myShow,
         arrive: arrive + (rand() - 0.5) * 40,
         spread: spread * (0.6 + rand() * 0.8),
         stay: stay + (rand() - 0.5) * 60,
       })
     }
   }
-  return { names, dept, habits }
+  return { names, dept, habits, showRate }
 })()
 
 export const SAMPLE_PEOPLE: Record<number, string> = people.names
 export const SAMPLE_DEPT: Record<number, string> = people.dept
+/** How often each person comes in (0..1); the leave figures are built from it. */
+export const SAMPLE_SHOW: Record<number, number> = people.showRate
 
 /** Six weeks of IN / OUT scans for the whole company, ending yesterday (weekdays only). */
 export function sampleRecords(now: number, weeks = 6): AttendanceRecord[] {

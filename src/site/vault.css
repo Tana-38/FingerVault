@@ -298,3 +298,12 @@
 .vault .chips select { max-width: 100%; min-width: 240px; }
 .vault-search { width: 100%; margin-bottom: 12px; }
 .vault-more { display: block; margin: 14px auto 0; }
+
+/* ---------------- CV and certificates ---------------- */
+.vault-list li > .pf, .vault-list li > .pf-note { grid-column: 1 / -1; }
+.pf-note { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.vault-enroll .wide { grid-column: 1 / -1; }
+.vault-enroll textarea { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--card-border); border-radius: 10px; resize: vertical; }
+.cert-row { display: grid; grid-template-columns: 2fr 2fr 90px minmax(0, 2fr) auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+@media (max-width: 720px) { .cert-row { grid-template-columns: 1fr 1fr; } }
+.vault-enroll .note { margin: 0; font-size: 0.85rem; color: var(--muted); }

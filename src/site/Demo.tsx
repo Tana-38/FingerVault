@@ -8,6 +8,8 @@ import gsap from 'gsap'
 import { reduced } from './motion'
 import { useStore } from '../data/store'
 import ConfirmDialog from '../pages/components/ConfirmDialog'
+import ProfilePanel from './ProfilePanel'
+import type { Certificate, Job, Profile } from '../data/profiles'
 import {
   browserDb, nextFreeSlot, PracticeSensor, PRACTICE_CAPACITY, resetPractice, SerialSensor, supabaseDb,
   type AccessLog, type Db, type NewPerson, type Person, type Sensor, type SensorEvents,
@@ -28,7 +30,8 @@ const EMPTY: NewPerson = {
   fp_id: 0, emp_code: '', full_name: '', department: '', designation: '', phone: '', blood_group: '',
   allergies: '', medical_conditions: '', emergency_contact_name: '', emergency_contact_phone: '',
 }
-const STEPS = ['Who they are', 'Medical', 'Fingerprint']
+const STEPS = ['Who they are', 'Medical', 'CV & certificates', 'Fingerprint']
+const MAX_FILE_KB = 400 // bigger files keep only their name, so this browser's storage is not filled
 const PAGE = 30 // people shown at a time on the People tab
 
 /** Supabase from last time, if the user saved it. */
@@ -36,6 +39,12 @@ function savedDb(): Db {
   const url = localStorage.getItem('fv_url'), key = localStorage.getItem('fv_key')
   try { if (url && key) return supabaseDb(url, key) } catch { /* bad saved URL */ }
   return browserDb()
+}
+
+/** What a hiring search should also match: skills, education, past employers and certificates. */
+const hiringText = (p: Person) => {
+  const pf = p.profile
+  return pf ? [pf.cv.education, ...pf.cv.skills, ...pf.cv.jobs.map((j) => j.employer), ...pf.certificates.map((c) => c.title)] : []
 }
 
 const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()
@@ -82,7 +91,7 @@ export default function Demo() {
   const [sensor, setSensor] = useState<Sensor>(() => new PracticeSensor(ev))
   const practice = sensor instanceof PracticeSensor
   const needle = q.trim().toLowerCase()
-  const matching = needle ? people.filter((p) => [p.full_name, p.emp_code, p.department, p.designation].some((t) => t.toLowerCase().includes(needle))) : people
+  const matching = needle ? people.filter((p) => [p.full_name, p.emp_code, p.department, p.designation, ...hiringText(p)].some((t) => t.toLowerCase().includes(needle))) : people
 
   async function refresh() {
     try {
@@ -365,7 +374,7 @@ export default function Demo() {
           <div className="vault-people">
             {people.length === 0 && <p className="vault-empty">No one is enrolled yet. Start on the Enroll tab.</p>}
             {people.length > PAGE && (
-              <input className="vault-search" type="search" placeholder="Search name, code or department…" aria-label="Search people"
+              <input className="vault-search" type="search" placeholder="Search name, code, skill, certificate or past employer…" aria-label="Search people"
                 value={q} onChange={(e) => { setQ(e.target.value); setShown(PAGE) }} />
             )}
             <ul className="vault-list">
@@ -392,6 +401,9 @@ export default function Demo() {
                   ) : (
                     <button className="secondary small" onClick={(e) => { e.stopPropagation(); setAskDelete(p.id) }}>Remove</button>
                   )}
+                  {selected === p.id && (p.profile
+                    ? <ProfilePanel profile={p.profile} />
+                    : <p className="pf-note">No CV or leave details for this person. The Supabase table only holds the basic record.</p>)}
                 </li>
               ))}
             </ul>
@@ -537,13 +549,15 @@ function Enroll({ busy, ready, msg, suggest, onEnroll, onTry }: {
   const [done, setDone] = useState<NewPerson | null>(null)
   const slot = form.fp_id || suggest || 0
   const set = (k: keyof NewPerson) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value })
+  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT)
   const canNext = step === 0 ? !!form.emp_code.trim() && !!form.full_name.trim() : true
 
   async function submit() {
-    const person = { ...form, emp_code: form.emp_code.trim(), full_name: form.full_name.trim(), fp_id: slot }
+    const person = { ...form, emp_code: form.emp_code.trim(), full_name: form.full_name.trim(), fp_id: slot, profile: buildProfile(draft, form) }
     if (await onEnroll(person)) {
       setDone(person)
       setForm(EMPTY)
+      setDraft(EMPTY_DRAFT)
       setStep(0)
     }
   }
@@ -602,7 +616,8 @@ function Enroll({ busy, ready, msg, suggest, onEnroll, onTry }: {
             <label>Their phone<input type="tel" value={form.emergency_contact_phone} onChange={set('emergency_contact_phone')} /></label>
           </div>
         )}
-        {step === 2 && (
+        {step === 2 && <CvStep draft={draft} setDraft={setDraft} />}
+        {step === 3 && (
           <div className="vault-capture">
             <Pad state={busy ? 'busy' : 'idle'} disabled={busy || !ready || !slot} onClick={submit} label="Scan the finger to enroll" />
             <div>
@@ -623,9 +638,95 @@ function Enroll({ busy, ready, msg, suggest, onEnroll, onTry }: {
 
       <div className="vault-nav">
         {step > 0 && <button type="button" className="secondary" disabled={busy} onClick={() => setStep(step - 1)}>Back</button>}
-        {step < 2 && <button type="submit" disabled={!canNext}>Next</button>}
+        {step < 3 && <button type="submit" disabled={!canNext}>Next</button>}
       </div>
     </form>
+  )
+}
+
+// ------------------------------------------------ CV and certificates (enroll step)
+
+interface Attached { name: string; url?: string }
+interface Draft {
+  education: string; years: string; skills: string; jobs: string; salary: string
+  cvFile?: Attached
+  certs: { title: string; issuer: string; year: string; file?: Attached }[]
+}
+const EMPTY_DRAFT: Draft = { education: '', years: '', skills: '', jobs: '', salary: '', certs: [] }
+
+/** Keep a small file's contents so it can be opened again; bigger ones keep only the name. */
+function readFile(file: File): Promise<Attached> {
+  if (file.size > MAX_FILE_KB * 1024) return Promise.resolve({ name: file.name })
+  return new Promise((resolve) => {
+    const r = new FileReader()
+    r.onload = () => resolve({ name: file.name, url: String(r.result) })
+    r.onerror = () => resolve({ name: file.name })
+    r.readAsDataURL(file)
+  })
+}
+
+/** The draft as a Profile. Everything entered by hand starts as "Pending" until someone checks it. */
+function buildProfile(d: Draft, form: NewPerson): Profile {
+  const jobs: Job[] = d.jobs.split('\n').map((l) => l.split(',').map((x) => x.trim())).filter((x) => x[0]).map(([employer, role = '', span = '']) => {
+    const [from, to] = span.split(/[-–]/).map((n) => parseInt(n, 10))
+    return { employer, role, from: from || 0, to: to || from || 0, check: 'Pending' }
+  })
+  const certificates: Certificate[] = d.certs.filter((c) => c.title.trim()).map((c) => ({
+    title: c.title.trim(), issuer: c.issuer.trim(), year: parseInt(c.year, 10) || 0, check: 'Pending', file: c.file?.name, fileUrl: c.file?.url,
+  }))
+  return {
+    cv: {
+      headline: [form.designation, form.department].filter(Boolean).join(' · ') || 'New hire',
+      education: d.education.trim(), years: parseInt(d.years, 10) || 0,
+      skills: d.skills.split(',').map((x) => x.trim()).filter(Boolean), jobs,
+      file: d.cvFile?.name, fileUrl: d.cvFile?.url,
+    },
+    certificates,
+    leave: { casual: 0, sick: 0, earned: 0, unapproved: 0 },
+    salary: parseInt(d.salary, 10) || 0,
+    joined: new Date().getFullYear(),
+  }
+}
+
+function CvStep({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => void }) {
+  const toast = useStore((s) => s.showToast)
+  const text = (k: 'education' | 'years' | 'skills' | 'jobs' | 'salary') => (e: { target: { value: string } }) => setDraft({ ...draft, [k]: e.target.value })
+  const setCert = (i: number, patch: Partial<Draft['certs'][number]>) =>
+    setDraft({ ...draft, certs: draft.certs.map((c, j) => (j === i ? { ...c, ...patch } : c)) })
+  async function attach(file: File | undefined, done: (a: Attached) => void) {
+    if (!file) return
+    const a = await readFile(file)
+    if (!a.url) toast(`${file.name} is over ${MAX_FILE_KB} KB, so only its name is kept.`, 'warn')
+    done(a)
+  }
+  return (
+    <div className="vault-fields">
+      <p className="note wide">Optional. Everything added here shows as <b>Pending</b> until someone confirms it with the school, employer or issuer.</p>
+      <label>Education<input value={draft.education} onChange={text('education')} placeholder="B.Com, 2018" /></label>
+      <label>Years of experience<input type="number" min={0} value={draft.years} onChange={text('years')} /></label>
+      <label className="wide">Skills (comma separated)<input value={draft.skills} onChange={text('skills')} placeholder="Excel, Forklift, Tally" /></label>
+      <label className="wide">Past jobs, one per line: employer, role, years
+        <textarea rows={3} value={draft.jobs} onChange={text('jobs')} placeholder={'Bluewater Freight, Loader, 2019-2022\nKestrel Couriers, Driver, 2022-2024'} />
+      </label>
+      <label className="wide">CV (PDF, Word or image)
+        <input type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" onChange={(e) => void attach(e.target.files?.[0], (a) => setDraft({ ...draft, cvFile: a }))} />
+        {draft.cvFile && <small className="muted">Attached: {draft.cvFile.name}</small>}
+      </label>
+      <label>Monthly salary (₹)<input type="number" min={0} step={500} value={draft.salary} onChange={text('salary')} /></label>
+      <fieldset className="wide">
+        <legend>Certificates</legend>
+        {draft.certs.map((c, i) => (
+          <div key={i} className="cert-row">
+            <input aria-label="Certificate title" placeholder="Title" value={c.title} onChange={(e) => setCert(i, { title: e.target.value })} />
+            <input aria-label="Issued by" placeholder="Issued by" value={c.issuer} onChange={(e) => setCert(i, { issuer: e.target.value })} />
+            <input aria-label="Year" type="number" placeholder="Year" value={c.year} onChange={(e) => setCert(i, { year: e.target.value })} />
+            <input aria-label="Certificate file" type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={(e) => void attach(e.target.files?.[0], (a) => setCert(i, { file: a }))} />
+            <button type="button" className="secondary small" onClick={() => setDraft({ ...draft, certs: draft.certs.filter((_, j) => j !== i) })}>Remove</button>
+          </div>
+        ))}
+        <button type="button" className="secondary small" onClick={() => setDraft({ ...draft, certs: [...draft.certs, { title: '', issuer: '', year: '' }] })}>Add a certificate</button>
+      </fieldset>
+    </div>
   )
 }
 

@@ -12,6 +12,7 @@
 //            (first tap of a finger is IN, the next is OUT, then IN again)
 //   anytime  MSG:<text>  READY:<cap>  PONG  BTN:<0-3>
 import { LineSplitter } from './WebSerialSource'
+import { profileFor, type Profile } from './profiles'
 import { FIRST_NAMES, SAMPLE_DEPT, SAMPLE_PEOPLE as SAMPLE_COMPANY, seeded } from '../pages/peopleStats'
 
 export interface Person {
@@ -27,6 +28,8 @@ export interface Person {
   medical_conditions: string
   emergency_contact_name: string
   emergency_contact_phone: string
+  /** CV, certificates, leave and pay. Kept in this browser only: the Supabase table has no columns for it. */
+  profile?: Profile
 }
 export type NewPerson = Omit<Person, 'id'>
 
@@ -259,7 +262,7 @@ export function supabaseDb(url: string, key: string): Db {
   return {
     kind: 'supabase',
     people: () => call('employees?select=*&order=fp_id'),
-    add: (p) => call('employees', { method: 'POST', body: JSON.stringify(p) }),
+    add: ({ profile: _profile, ...basic }) => call('employees', { method: 'POST', body: JSON.stringify(basic) }), // no profile column to hold it
     remove: (id) => call(`employees?id=eq.${encodeURIComponent(String(id))}`, { method: 'DELETE' }),
     log: (e) => call('access_logs', { method: 'POST', body: JSON.stringify(e) }),
     logs: async () => {
@@ -302,7 +305,7 @@ function buildCompany(): Person[] {
       id: `n${id}`, fp_id: id, emp_code: `NW-${String(id).padStart(4, '0')}`, full_name: full,
       department: dept, designation: pick(TITLES[dept]), phone: phone(), blood_group: pick(BLOOD_MIX),
       allergies: rand() < 0.15 ? pick(ALLERGIES) : '', medical_conditions: rand() < 0.1 ? pick(CONDITIONS) : '',
-      emergency_contact_name: `${pick(FIRST_NAMES)} ${last}`, emergency_contact_phone: phone(),
+      emergency_contact_name: `${pick(FIRST_NAMES)} ${last}`, emergency_contact_phone: phone(), profile: profileFor(id),
     }
   })
 }

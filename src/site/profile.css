@@ -1,0 +1,31 @@
+/* CV, certificates, leave and pay. Shared by the Demo People tab and the People dashboard. */
+.pf { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 4px; cursor: default; }
+.pf-block { background: #fff; border: 1px solid var(--card-border); border-radius: 14px; padding: 14px 16px; min-width: 0; }
+.pf-block h4 { margin: 0 0 8px; font-size: 0.95rem; color: var(--ink); }
+.pf-block h4 small { font-weight: 400; color: var(--muted); font-size: 0.8rem; margin-left: 6px; text-transform: none; letter-spacing: 0; }
+.pf-line { margin: 0 0 4px; }
+.pf-line.muted { color: var(--muted); font-size: 0.9rem; }
+.pf-tags { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
+.pf-tags span { background: var(--blue-soft); color: var(--ink); border-radius: 99px; padding: 2px 10px; font-size: 0.8rem; }
+.pf-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.pf-list li { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; font-size: 0.9rem; }
+.pf-list small { color: var(--muted); }
+.pf-badge { flex: none; font-size: 0.72rem; font-weight: 700; padding: 2px 9px; border-radius: 99px; white-space: nowrap; }
+.pf-badge.ok { background: #dff3e4; color: #1d6b34; }
+.pf-badge.wait { background: #fff1d1; color: #8a5a00; }
+.pf-badge.bad { background: #fbe0e4; color: var(--red); }
+.pf-file { display: inline-block; margin-top: 6px; font-size: 0.82rem; color: var(--olive-deep); word-break: break-all; }
+.pf-file.plain { color: var(--muted); }
+.pf-meter { height: 8px; border-radius: 99px; background: var(--row-hover); overflow: hidden; }
+.pf-meter span { display: block; height: 100%; background: var(--olive); border-radius: 99px; }
+.pf-meter span.over { background: var(--red); }
+.pf-meter-text { margin: 6px 0 10px; font-size: 0.88rem; color: var(--muted); }
+.pf-meter-text b { color: var(--ink); }
+.pf-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pf-grid li { background: var(--row-hover); border-radius: 10px; padding: 6px 10px; }
+.pf-grid small { display: block; font-size: 0.7rem; color: var(--muted); }
+.pf-grid b { font-size: 1rem; color: var(--ink); }
+.pf-verdict { margin: 12px 0 4px; padding: 8px 12px; border-radius: 10px; background: #dff3e4; font-size: 0.9rem; }
+.pf-verdict.cut { background: #fbe0e4; }
+.pf-verdict b { margin-right: 4px; }
+.pf-rule { margin: 6px 0 0; font-size: 0.75rem; color: var(--muted); }

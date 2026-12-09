@@ -16,6 +16,8 @@ import {
   COMPANY, DEPARTMENTS, ON_TIME_BY, SAMPLE_DEPT, SAMPLE_PEOPLE, addDays, applySlice, byDate, calendarDays, clockTime, dateKey, hoursText,
   longestStreak, openDates, perPerson, personDays, sampleRecords, startOfDay, totals, type Slice,
 } from '../pages/peopleStats'
+import ProfilePanel from './ProfilePanel'
+import { PAID_ALLOWANCE, companyLeave, profileFor, rupees } from '../data/profiles'
 import './people.css'
 
 type Source = 'sample' | 'live'
@@ -64,6 +66,7 @@ export default function People() {
     return [...set].sort((a, b) => a - b)
   }, [source, employees, allDays, dept])
   const one = person !== null && ids.includes(person) ? person : null
+  const leaveSum = useMemo(() => (source === 'sample' ? companyLeave(ids) : null), [source, ids])
 
   // The sample ends yesterday; live data runs up to today.
   const lastMs = source === 'sample' ? addDays(startOfDay(now), -1) : startOfDay(now)
@@ -250,6 +253,22 @@ export default function People() {
               <Kpi label={`Mornings in by ${clockTime(ON_TIME_BY)}`} value={pct(sum.onTimeShare)} />
             </div>
 
+            {leaveSum && one === null && (
+              <div className="card block">
+                <div className="block-head">
+                  <h3>Leave and pay</h3>
+                  <span className="muted">This year so far. {PAID_ALLOWANCE} paid days each; days past that, or not approved, are unpaid.</span>
+                </div>
+                <div className="kpis">
+                  <Kpi label="Average days off" value={leaveSum.avgTaken.toFixed(1)} small="per person" />
+                  <Kpi label="Over the paid allowance" value={String(leaveSum.over)} small={`of ${leaveSum.people}`} />
+                  <Kpi label="Salary to deduct" value={rupees(leaveSum.total)} />
+                  <Kpi label="Paid days a year" value={String(PAID_ALLOWANCE)} />
+                </div>
+                <p className="muted">Open anyone to see their CV, certificates, leave and whether their pay is cut.</p>
+              </div>
+            )}
+
             {one === null ? (
               /* ---------------- everyone: one row per person ---------------- */
               <div className="card block">
@@ -332,6 +351,16 @@ export default function People() {
                     ))}
                   </ul>
                 </div>
+              </div>
+            )}
+
+            {source === 'sample' && one !== null && (
+              <div className="card block">
+                <div className="block-head">
+                  <h3>{nameOf(one)}'s file</h3>
+                  <span className="muted">{SAMPLE_DEPT[one]} · CV, certificates, background checks, leave and pay</span>
+                </div>
+                <ProfilePanel profile={profileFor(one)} />
               </div>
             )}
 
