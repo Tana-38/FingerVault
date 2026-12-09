@@ -5,6 +5,8 @@
 // This is a demo view switch, not a login: nothing here stops someone picking the HR view.
 import { useState, type FormEvent } from 'react'
 import type { NewPerson, Person } from '../data/vault'
+import CvUpload from './CvUpload'
+import type { ParsedCv } from '../data/cvParse'
 import type { Certificate, Check, Job, LeaveTaken, Profile } from '../data/profiles'
 import './edit.css'
 
@@ -43,11 +45,22 @@ export default function EditPerson({ person, scope, onSave, onCancel }: {
   const [jobs, setJobs] = useState<Job[]>(base.cv.jobs)
   const [certs, setCerts] = useState<Certificate[]>(base.certificates)
   const [draft, setDraft] = useState({ title: '', issuer: '' }) // a certificate being typed
+  const [cvFile, setCvFile] = useState<{ name: string; url?: string } | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
   const text = (k: Field) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
   const fields: readonly Field[] = hr ? [...HR_FIELDS, ...SELF_FIELDS] : SELF_FIELDS
+
+  // Details read from an uploaded PDF fill the form. Jobs and certificates found are added as Pending, not replacing ones already checked.
+  function fill(c: ParsedCv) {
+    if (c.education) setEducation(c.education)
+    if (c.years !== undefined) setYears(String(c.years))
+    if (c.skills.length) setSkills(c.skills.join(', '))
+    const have = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+    setJobs((js) => [...js, ...c.jobs.filter((j) => !js.some((x) => have(x.employer, j.employer) && x.from === j.from)).map((j) => ({ ...j, check: 'Pending' as Check }))])
+    setCerts((cs) => [...cs, ...c.certificates.filter((x) => !cs.some((y) => have(y.title, x.title))).map((x) => ({ ...x, check: 'Pending' as Check }))])
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -56,7 +69,7 @@ export default function EditPerson({ person, scope, onSave, onCancel }: {
     for (const k of fields) patch[k] = f[k].trim()
     const profile: Profile = {
       ...base,
-      cv: { ...base.cv, education: education.trim(), years: num(years), skills: skills.split(',').map((x) => x.trim()).filter(Boolean), jobs, headline: base.cv.headline || [patch.designation ?? person.designation, patch.department ?? person.department].filter(Boolean).join(' · ') },
+      cv: { ...base.cv, ...(cvFile ? { file: cvFile.name, fileUrl: cvFile.url } : {}), education: education.trim(), years: num(years), skills: skills.split(',').map((x) => x.trim()).filter(Boolean), jobs, headline: base.cv.headline || [patch.designation ?? person.designation, patch.department ?? person.department].filter(Boolean).join(' · ') },
       certificates: certs.filter((c) => c.title.trim()),
       ...(hr ? { salary: num(salary), leave: { casual: num(leave.casual), sick: num(leave.sick), earned: num(leave.earned), unapproved: num(leave.unapproved) } } : {}),
     }
@@ -78,6 +91,7 @@ export default function EditPerson({ person, scope, onSave, onCancel }: {
 
       <h5>CV</h5>
       <div className="ep-grid">
+        <CvUpload onFile={setCvFile} onParsed={fill} />
         <label>Education<input value={education} onChange={(e) => setEducation(e.target.value)} /></label>
         <label>Years of experience<input type="number" min={0} value={years} onChange={(e) => setYears(e.target.value)} /></label>
         <label className="wide">Skills (comma separated)<input value={skills} onChange={(e) => setSkills(e.target.value)} /></label>

@@ -3,12 +3,13 @@
 // Works with the real Arduino + Supabase, or fully in practice mode (a
 // simulated sensor and this browser's storage), which is the default.
 // The data side lives in data/vault.ts; this file is only the screen.
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react'
 import gsap from 'gsap'
 import { reduced } from './motion'
 import { useStore } from '../data/store'
 import ConfirmDialog from '../pages/components/ConfirmDialog'
 import ProfilePanel from './ProfilePanel'
+import CvUpload from './CvUpload'
 import EditPerson from './EditPerson'
 import type { Certificate, Job, Profile } from '../data/profiles'
 import {
@@ -435,7 +436,7 @@ export default function Demo() {
                         <button className="secondary small" onClick={() => setEditing(p.id)}>Edit details</button>
                       </div>
                       {p.profile
-                        ? <ProfilePanel profile={p.profile} />
+                        ? <ProfilePanel profile={p.profile} name={p.full_name} />
                         : <p className="pf-note">No CV or leave details yet. Press Edit details to add them (kept in this browser; the Supabase table only holds the basic record).</p>}
                     </>
                   ))}
@@ -723,7 +724,7 @@ function buildProfile(d: Draft, form: NewPerson): Profile {
   }
 }
 
-function CvStep({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => void }) {
+function CvStep({ draft, setDraft }: { draft: Draft; setDraft: Dispatch<SetStateAction<Draft>> }) {
   const toast = useStore((s) => s.showToast)
   const text = (k: 'education' | 'years' | 'skills' | 'jobs' | 'salary') => (e: { target: { value: string } }) => setDraft({ ...draft, [k]: e.target.value })
   const setCert = (i: number, patch: Partial<Draft['certs'][number]>) =>
@@ -743,10 +744,18 @@ function CvStep({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => voi
       <label className="wide">Past jobs, one per line: employer, role, years
         <textarea rows={3} value={draft.jobs} onChange={text('jobs')} placeholder={'Bluewater Freight, Loader, 2019-2022\nKestrel Couriers, Driver, 2022-2024'} />
       </label>
-      <label className="wide">CV (PDF, Word or image)
-        <input type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" onChange={(e) => void attach(e.target.files?.[0], (a) => setDraft({ ...draft, cvFile: a }))} />
-        {draft.cvFile && <small className="muted">Attached: {draft.cvFile.name}</small>}
-      </label>
+      <CvUpload
+        onFile={(a) => setDraft((d) => ({ ...d, cvFile: a }))}
+        onParsed={(c) => setDraft((d) => ({
+          ...d,
+          education: c.education || d.education,
+          years: c.years !== undefined ? String(c.years) : d.years,
+          skills: c.skills.length ? c.skills.join(', ') : d.skills,
+          jobs: c.jobs.length ? c.jobs.map((j) => `${j.employer}, ${j.role}, ${j.from}-${j.to}`).join(String.fromCharCode(10)) : d.jobs,
+          certs: c.certificates.length ? c.certificates.map((x) => ({ title: x.title, issuer: x.issuer, year: x.year ? String(x.year) : '' })) : d.certs,
+        }))}
+      />
+      {draft.cvFile && <small className="muted wide">Attached: {draft.cvFile.name}</small>}
       <label>Monthly salary (₹)<input type="number" min={0} step={500} value={draft.salary} onChange={text('salary')} /></label>
       <fieldset className="wide">
         <legend>Certificates</legend>

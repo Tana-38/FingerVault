@@ -1,6 +1,7 @@
 // CV, certificates, background checks, and leave and pay for one person.
 // Used on the Demo page (People tab) and the People dashboard.
 import { PAID_ALLOWANCE, checkSummary, leaveResult, rupees, type Check, type Profile } from '../data/profiles'
+import CvViewer from './CvViewer'
 import './profile.css'
 
 const tone = (c: Check) => (c === 'Verified' ? 'ok' : c === 'Pending' ? 'wait' : 'bad')
@@ -48,7 +49,7 @@ export function LeavePay({ profile, showPay = true }: { profile: Profile; showPa
   )
 }
 
-export function CvAndCerts({ profile }: { profile: Profile }) {
+export function CvAndCerts({ profile, name }: { profile: Profile; name?: string }) {
   const { cv, certificates } = profile
   const sum = checkSummary({ cv, certificates }) // jobs and certificates together
   const certSum = checkSummary({ cv: { ...cv, jobs: [] }, certificates })
@@ -72,6 +73,7 @@ export function CvAndCerts({ profile }: { profile: Profile }) {
           </ul>
         )}
         <FileLink name={cv.file} url={cv.fileUrl} />
+        {name && <CvViewer profile={profile} name={name} />}
       </section>
       <section className="pf-block">
         <h4>Certificates <small>{certSum.text}</small></h4>
@@ -90,10 +92,10 @@ export function CvAndCerts({ profile }: { profile: Profile }) {
   )
 }
 
-export default function ProfilePanel({ profile, showPay = true }: { profile: Profile; showPay?: boolean }) {
+export default function ProfilePanel({ profile, name, showPay = true }: { profile: Profile; name?: string; showPay?: boolean }) {
   return (
     <div className="pf" onClick={(e) => e.stopPropagation()}>
-      <CvAndCerts profile={profile} />
+      <CvAndCerts profile={profile} name={name} />
       <LeavePay profile={profile} showPay={showPay} />
     </div>
   )

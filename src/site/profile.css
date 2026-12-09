@@ -29,3 +29,8 @@
 .pf-verdict.cut { background: #fbe0e4; }
 .pf-verdict b { margin-right: 4px; }
 .pf-rule { margin: 6px 0 0; font-size: 0.75rem; color: var(--muted); }
+
+/* CV viewer */
+.pf-viewer { margin-top: 8px; display: grid; gap: 8px; }
+.pf-pdf { width: 100%; height: 520px; border: 1px solid var(--card-border); border-radius: 10px; background: #fff; }
+.cv-upload small { display: block; margin-top: 4px; }
