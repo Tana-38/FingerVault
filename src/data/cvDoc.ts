@@ -3,7 +3,7 @@
 import type { Profile } from './profiles'
 
 const ascii = (s: string) => s.replace(/[–—]/g, '-').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/₹/g, 'Rs ').replace(/[^\x20-\x7e]/g, '?')
-const esc = (s: string) => ascii(s).replace(/[\()]/g, '\$&')
+const esc = (s: string) => ascii(s).replace(/[\\()]/g, (c) => `\\${c}`)
 
 export function cvLines(name: string, p: Profile): { text: string; size: number }[] {
   const out: { text: string; size: number }[] = [{ text: name, size: 20 }, { text: p.cv.headline, size: 12 }, { text: '', size: 10 }]
