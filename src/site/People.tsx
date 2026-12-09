@@ -9,7 +9,7 @@
 // Data: the real attendance log from the store, or a made-up sample month
 // (peopleStats.sampleRecords) so there is something to explore before anyone
 // has scanned. The sample is always labelled as such.
-import { useEffect, useMemo, useState, type FocusEvent, type PointerEvent } from 'react'
+import { useMemo, useState, type FocusEvent, type FormEvent, type PointerEvent } from 'react'
 import { displayName, useStore } from '../data/store'
 import { commandsBlockedReason, sendCommand } from '../data/commands'
 import {
@@ -25,11 +25,24 @@ import './people.css'
 type Source = 'sample' | 'live'
 // Which view of the dashboard. A demo switch, not a login: it shows what each kind of user would see.
 type Role = 'hr' | 'manager' | 'employee'
-const ROLES: { key: Role; label: string; blurb: string }[] = [
-  { key: 'hr', label: 'HR', blurb: 'Sees everyone, including pay, leave, background checks and who needs attention. Can edit anyone.' },
-  { key: 'manager', label: 'Manager', blurb: 'Sees their own team only: attendance, leave days, CVs and certificates. No salary or pay deductions. Read only.' },
-  { key: 'employee', label: 'Employee', blurb: 'Sees only their own days, leave, pay and CV. Can update their own contact details, CV and certificates.' },
-]
+const BLURB: Record<Role, string> = {
+  hr: 'Sees everyone, including pay, leave, background checks and who needs attention. Can edit anyone.',
+  manager: 'Sees their own team only: attendance, leave days, CVs and certificates. No salary or pay deductions. Read only.',
+  employee: 'Sees only their own days, leave, pay and CV. Can update their own contact details, CV and certificates.',
+}
+// Access codes: HR0107 (HR), MG0001.. (manager of the Nth department, A-Z), EM0001.. (employee with that id).
+// shortcut: checked in the browser only, so it keeps the demo views apart but is not real security; move to a server before real data.
+const HR_CODE = 'HR0107'
+interface Access { role: Role; team?: string; me?: number }
+function parseCode(raw: string, departments: string[], ids: number[]): Access | null {
+  const c = raw.trim().toUpperCase()
+  if (c === HR_CODE) return { role: 'hr' }
+  const m = /^(MG|EM)(\d{4})$/.exec(c)
+  if (!m) return null
+  const n = Number(m[2])
+  if (m[1] === 'MG') return departments[n - 1] ? { role: 'manager', team: departments[n - 1] } : null
+  return ids.includes(n) ? { role: 'employee', me: n } : null
+}
 type PeriodKey = '7' | '14' | '30' | 'all'
 
 const PERIODS: { key: PeriodKey; label: string; phrase: string }[] = [
@@ -61,12 +74,11 @@ export default function People() {
   const [dept, setDept] = useState('') // sample company only; '' = every department
   const [shown, setShown] = useState(PAGE)
   const [tip, setTip] = useState<Tip | null>(null)
-  const [role, setRole] = useState<Role>(() => (['hr', 'manager', 'employee'].includes(localStorage.getItem('fv_role') ?? '') ? localStorage.getItem('fv_role') as Role : 'hr'))
-  const [me, setMe] = useState(1)               // employee view: whose view this is
-  const [myTeam, setMyTeam] = useState('Operations') // manager view: which team they manage
+  const [code, setCode] = useState(() => sessionStorage.getItem('fv_code') ?? '')
+  const [typed, setTyped] = useState('')
+  const [codeError, setCodeError] = useState(false)
   const [editing, setEditing] = useState(false)
   const [edits, setEdits] = useState(0)          // bumped after a save, so the sample company is read again
-  useEffect(() => localStorage.setItem('fv_role', role), [role])
 
   // ---------- the data ----------
   const [now] = useState(Date.now) // fixed for the visit, so the sample month stays put
@@ -80,20 +92,25 @@ export default function People() {
     return m
   }, [edits]) // eslint-disable-line react-hooks/exhaustive-deps -- `edits` only says "read the browser again"
   const sample = source === 'sample'
-  const effRole: Role = sample ? role : 'hr' // pay, CVs and leave exist for the sample company only
+  const departments = useMemo(() => [...new Set([...company.values()].map((p) => p.department).filter(Boolean))].sort(), [company])
+  const allIds = useMemo(() => [...company.keys()].sort((a, b) => a - b), [company])
+  const access = useMemo(() => parseCode(code, departments, allIds), [code, departments, allIds])
+  // Real scans are HR only. Pay, CVs and leave exist for the sample company only.
+  const locked = !access || (!sample && access.role !== 'hr')
+  const role: Role = access?.role ?? 'employee'
+  const effRole: Role = sample ? role : 'hr'
+  const myTeam = access?.team ?? ''
+  const meId = access?.me ?? allIds[0]
   const nameOf = (id: number) => (sample ? company.get(id)?.full_name ?? SAMPLE_PEOPLE[id] ?? `Person ${id}` : displayName(id, employees, nicknames))
   const deptOf = (id: number) => company.get(id)?.department ?? SAMPLE_DEPT[id]
   const profileOf = (id: number): Profile => company.get(id)?.profile ?? profileFor(id)
-  const departments = useMemo(() => [...new Set([...company.values()].map((p) => p.department).filter(Boolean))].sort(), [company])
   const shownDept = effRole === 'manager' ? myTeam : effRole === 'employee' ? '' : dept
-  const allIds = useMemo(() => [...company.keys()].sort((a, b) => a - b), [company])
   const ids = useMemo(() => {
     if (sample) return allIds.filter((id) => !shownDept || company.get(id)?.department === shownDept)
     const set = new Set(Object.keys(employees).map(Number))
     for (const d of allDays) set.add(d.id)
     return [...set].sort((a, b) => a - b)
   }, [sample, allIds, company, shownDept, employees, allDays])
-  const meId = allIds.includes(me) ? me : allIds[0]
   const one = effRole === 'employee' ? (meId ?? null) : person !== null && ids.includes(person) ? person : null
   const leaveSum = useMemo(() => (sample ? companyLeave(ids, profileOf) : null), [sample, ids, company]) // eslint-disable-line react-hooks/exhaustive-deps
   const attn = useMemo(() => (sample && effRole === 'hr' ? attention(ids, profileOf) : null), [sample, effRole, ids, company]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -184,6 +201,46 @@ export default function People() {
   }
   const myDay = new Map(days.map((d) => [d.date, d]))
 
+  function unlock(e: FormEvent) {
+    e.preventDefault()
+    const ok = parseCode(typed, departments, allIds)
+    setCodeError(!ok)
+    if (!ok) return
+    const c = typed.trim().toUpperCase()
+    sessionStorage.setItem('fv_code', c)
+    setCode(c); setTyped(''); setPerson(null); setEditing(false); setShown(PAGE)
+  }
+  function lock() { sessionStorage.removeItem('fv_code'); setCode(''); setPerson(null); setEditing(false) }
+
+  if (locked) {
+    return (
+      <div className="people">
+        <section className="people-hero">
+          <div className="wrap">
+            <div className="kicker">People</div>
+            <h1 data-lines>Enter your access code</h1>
+            <p className="lead">{access ? 'Real scan data is for HR only. Enter an HR code to see it.' : 'What you see depends on your code: HR sees everyone, managers see their team, employees see themselves.'}</p>
+          </div>
+        </section>
+        <div className="wrap">
+          <form className="card role-bar" onSubmit={unlock}>
+            <div className="filter">
+              <span className="filter-name">Code</span>
+              <div className="who">
+                <input aria-label="Access code" autoFocus autoComplete="off" placeholder="e.g. HR0107" value={typed} onChange={(e) => { setTyped(e.target.value); setCodeError(false) }} />
+                <button className="person on" type="submit">Unlock</button>
+                {access && <button className="person" type="button" onClick={lock}>Lock</button>}
+                {access && !sample && <button className="person" type="button" onClick={() => setSource('sample')}>Use sample company</button>}
+              </div>
+            </div>
+            {codeError && <p className="error" role="alert">That code isn't right.</p>}
+            <p className="role-blurb">Demo codes: <b>HR0107</b> (HR), <b>MG0001</b> to <b>MG{String(departments.length).padStart(4, '0')}</b> (manager of each team, A to Z: {departments.join(', ')}), <b>EM0001</b> up to <b>EM{String(allIds.length).padStart(4, '0')}</b> (each employee). <i>Checked in your browser only, so it is not real security.</i></p>
+          </form>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="people">
       <section className="people-hero">
@@ -199,39 +256,16 @@ export default function People() {
 
       <div className="wrap">
         {/* ---------------- who is looking ---------------- */}
-        {sample && (
-          <div className="card role-bar">
-            <div className="filter">
-              <span className="filter-name">View as</span>
-              <div className="seg" role="group" aria-label="View as">
-                {ROLES.map((r) => (
-                  <button key={r.key} className={role === r.key ? 'on' : ''} onClick={() => { setRole(r.key); setPerson(null); setEditing(false); setShown(PAGE) }}>{r.label}</button>
-                ))}
-              </div>
+        <div className="card role-bar">
+          <div className="filter">
+            <span className="filter-name">Signed in</span>
+            <div className="who">
+              <b>{role === 'hr' ? 'HR' : role === 'manager' ? `Manager, ${myTeam}` : `${nameOf(meId)} (${deptOf(meId)})`}</b>
+              <button className="person" onClick={lock}>Lock</button>
             </div>
-            {effRole === 'manager' && (
-              <div className="filter">
-                <span className="filter-name">Team</span>
-                <div className="who">
-                  <select aria-label="Team you manage" value={myTeam} onChange={(e) => { setMyTeam(e.target.value); setPerson(null); setShown(PAGE) }}>
-                    {departments.map((d) => <option key={d} value={d}>{d}</option>)}
-                  </select>
-                </div>
-              </div>
-            )}
-            {effRole === 'employee' && (
-              <div className="filter">
-                <span className="filter-name">You are</span>
-                <div className="who">
-                  <select aria-label="Which employee you are" value={meId} onChange={(e) => { setMe(Number(e.target.value)); setEditing(false) }}>
-                    {allIds.map((id) => <option key={id} value={id}>{nameOf(id)} ({deptOf(id)})</option>)}
-                  </select>
-                </div>
-              </div>
-            )}
-            <p className="role-blurb">{ROLES.find((r) => r.key === role)!.blurb} <i>This is a demo switch, not a login.</i></p>
           </div>
-        )}
+          <p className="role-blurb">{BLURB[role]}</p>
+        </div>
 
         {/* ---------------- filters ---------------- */}
         <div className="filters card">
@@ -474,7 +508,7 @@ export default function People() {
                     }}
                   />
                 ) : (
-                  <ProfilePanel profile={profileOf(one)} showPay={effRole !== 'manager'} />
+                  <ProfilePanel profile={profileOf(one)} name={nameOf(one)} showPay={effRole !== 'manager'} />
                 )}
               </div>
             )}
