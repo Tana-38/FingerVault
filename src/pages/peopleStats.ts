@@ -223,11 +223,11 @@ const DEPARTMENTS_DEF: [string, number, number, number, number, number][] = [
 ]
 export const DEPARTMENTS = DEPARTMENTS_DEF.map((d) => d[0])
 
-const FIRST = ['Aarav', 'Aditi', 'Aisha', 'Ajay', 'Akash', 'Amit', 'Ananya', 'Anil', 'Anjali', 'Arjun', 'Asha', 'Ayaan', 'Deepak', 'Divya', 'Farah', 'Gaurav', 'Harsh', 'Ishaan', 'Isha', 'Imran', 'Jaya', 'Kabir', 'Kavya', 'Kiran', 'Krishna', 'Lakshmi', 'Manish', 'Meera', 'Mohan', 'Nandini', 'Neha', 'Nikhil', 'Pooja', 'Pranav', 'Priya', 'Rahul', 'Rajesh', 'Rekha', 'Rohan', 'Sana', 'Sanjay', 'Shreya', 'Siddharth', 'Sneha', 'Sunita', 'Suresh', 'Tanvi', 'Uma', 'Varun', 'Vikram', 'Yash', 'Zoya']
+export const FIRST_NAMES = ['Aarav', 'Aditi', 'Aisha', 'Ajay', 'Akash', 'Amit', 'Ananya', 'Anil', 'Anjali', 'Arjun', 'Asha', 'Ayaan', 'Deepak', 'Divya', 'Farah', 'Gaurav', 'Harsh', 'Ishaan', 'Isha', 'Imran', 'Jaya', 'Kabir', 'Kavya', 'Kiran', 'Krishna', 'Lakshmi', 'Manish', 'Meera', 'Mohan', 'Nandini', 'Neha', 'Nikhil', 'Pooja', 'Pranav', 'Priya', 'Rahul', 'Rajesh', 'Rekha', 'Rohan', 'Sana', 'Sanjay', 'Shreya', 'Siddharth', 'Sneha', 'Sunita', 'Suresh', 'Tanvi', 'Uma', 'Varun', 'Vikram', 'Yash', 'Zoya']
 const LAST = ['Agarwal', 'Bhat', 'Chavan', 'Desai', 'Deshmukh', 'Fernandes', 'Gupta', 'Iyer', 'Jadhav', 'Joshi', 'Kapoor', 'Khan', 'Kulkarni', 'Mehta', 'Menon', 'Mishra', 'More', 'Nair', 'Naik', 'Patel', 'Pawar', 'Rao', 'Reddy', 'Saxena', 'Shaikh', 'Sharma', 'Shetty', 'Singh', 'Sinha', 'Thakur', 'Verma', 'Yadav']
 
 /** Small seeded random generator, so the sample is the same on every visit. */
-function seeded(seed: number) {
+export function seeded(seed: number) {
   let a = seed
   return () => {
     a |= 0
@@ -251,7 +251,7 @@ const people = (() => {
   for (const [name, count, show, arrive, spread, stay] of DEPARTMENTS_DEF) {
     for (let n = 0; n < count; n++) {
       let full: string
-      do full = `${FIRST[Math.floor(rand() * FIRST.length)]} ${LAST[Math.floor(rand() * LAST.length)]}`
+      do full = `${FIRST_NAMES[Math.floor(rand() * FIRST_NAMES.length)]} ${LAST[Math.floor(rand() * LAST.length)]}`
       while (used.has(full))
       used.add(full)
       id++

@@ -12,6 +12,7 @@
 //            (first tap of a finger is IN, the next is OUT, then IN again)
 //   anytime  MSG:<text>  READY:<cap>  PONG  BTN:<0-3>
 import { LineSplitter } from './WebSerialSource'
+import { FIRST_NAMES, SAMPLE_DEPT, SAMPLE_PEOPLE as SAMPLE_COMPANY, seeded } from '../pages/peopleStats'
 
 export interface Person {
   id: string | number
@@ -157,20 +158,22 @@ export class SerialSensor implements Sensor {
   }
 }
 
+/** Slots on the practice sensor: room for the whole sample company plus new people. */
+export const PRACTICE_CAPACITY = 512
 const SLOTS_KEY = 'fv_demo_slots'
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** A pretend R307S. `finger` is whose finger is "on the glass" for VERIFY. */
 export class PracticeSensor implements Sensor {
   readonly kind = 'practice'
-  readonly capacity = 127
+  readonly capacity = PRACTICE_CAPACITY
   private finger: number | null = null
   private slots: Set<number>
   private inside = new Set<number>() // like the Uno: everyone starts OUT, so the first tap is IN
   private busy = false
 
   constructor(private ev: Pick<SensorEvents, 'onMsg' | 'onTraffic'>, private speed = 1) {
-    let saved: number[] = [1, 2] // the two sample people
+    let saved: number[] = SAMPLE_PEOPLE.map((p) => p.fp_id) // the sample company
     try { saved = JSON.parse(localStorage.getItem(SLOTS_KEY) ?? 'null') ?? saved } catch { /* keep sample */ }
     this.slots = new Set(saved)
   }
@@ -270,18 +273,40 @@ export function supabaseDb(url: string, key: string): Db {
 const PEOPLE_KEY = 'fv_demo_people'
 const LOGS_KEY = 'fv_demo_logs'
 
-export const SAMPLE_PEOPLE: Person[] = [
-  {
-    id: 's1', fp_id: 1, emp_code: 'FV-001', full_name: 'Asha Kulkarni', department: 'Operations', designation: 'Shift lead',
-    phone: '98220 11223', blood_group: 'B+', allergies: 'Penicillin', medical_conditions: 'Asthma (carries an inhaler)',
-    emergency_contact_name: 'Rahul Kulkarni', emergency_contact_phone: '98220 44556',
-  },
-  {
-    id: 's2', fp_id: 2, emp_code: 'FV-002', full_name: 'Imran Shaikh', department: 'Maintenance', designation: 'Technician',
-    phone: '90110 77889', blood_group: 'O-', allergies: '', medical_conditions: 'Type 1 diabetes',
-    emergency_contact_name: 'Sana Shaikh', emergency_contact_phone: '90110 22334',
-  },
-]
+// The same fictional company as the People dashboard (Northwind Logistics), with
+// emergency details made up per person. Everyone sits on the sensor slot equal to
+// their number there. Seeded, so it is identical on every visit.
+const TITLES: Record<string, string[]> = {
+  Warehouse: ['Picker', 'Packer', 'Forklift operator', 'Inventory clerk', 'Shift supervisor'],
+  Operations: ['Coordinator', 'Dispatcher', 'Route planner', 'Analyst', 'Operations manager'],
+  Sales: ['Account executive', 'Sales associate', 'Business developer', 'Regional manager'],
+  Engineering: ['Software engineer', 'QA engineer', 'DevOps engineer', 'Data engineer', 'Engineering manager'],
+  'Customer Support': ['Support agent', 'Senior agent', 'Team lead'],
+  Maintenance: ['Technician', 'Electrician', 'Mechanic', 'Facilities lead'],
+  Finance: ['Accountant', 'Payroll officer', 'Finance analyst'],
+  HR: ['HR generalist', 'Recruiter', 'HR manager'],
+}
+const BLOOD_MIX = ['O+', 'O+', 'O+', 'B+', 'B+', 'B+', 'A+', 'A+', 'AB+', 'O-', 'B-', 'A-', 'AB-']
+const ALLERGIES = ['Penicillin', 'Peanuts', 'Dust', 'Shellfish', 'Latex', 'Sulfa drugs', 'Pollen']
+const CONDITIONS = ['Asthma (carries an inhaler)', 'Type 2 diabetes', 'Hypertension', 'Epilepsy', 'Type 1 diabetes', 'Heart condition (on medication)']
+
+function buildCompany(): Person[] {
+  const rand = seeded(777)
+  const pick = <T,>(xs: T[]) => xs[Math.floor(rand() * xs.length)]
+  const phone = () => `9${Math.floor(rand() * 9000 + 1000)}${Math.floor(rand() * 9) + 1} ${String(Math.floor(rand() * 100000)).padStart(5, '0')}`
+  return Object.keys(SAMPLE_COMPANY).map(Number).map((id) => {
+    const full = SAMPLE_COMPANY[id]
+    const dept = SAMPLE_DEPT[id]
+    const last = full.split(' ')[1]
+    return {
+      id: `n${id}`, fp_id: id, emp_code: `NW-${String(id).padStart(4, '0')}`, full_name: full,
+      department: dept, designation: pick(TITLES[dept]), phone: phone(), blood_group: pick(BLOOD_MIX),
+      allergies: rand() < 0.15 ? pick(ALLERGIES) : '', medical_conditions: rand() < 0.1 ? pick(CONDITIONS) : '',
+      emergency_contact_name: `${pick(FIRST_NAMES)} ${last}`, emergency_contact_phone: phone(),
+    }
+  })
+}
+export const SAMPLE_PEOPLE: Person[] = buildCompany()
 
 function load<T>(key: string, fallback: T): T {
   try { return JSON.parse(localStorage.getItem(key) ?? 'null') ?? fallback } catch { return fallback }

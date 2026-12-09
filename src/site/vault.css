@@ -293,3 +293,8 @@
 .vault-flash.ok { --flash: rgba(46, 160, 67, 0.4); }
 .vault-flash.bad { --flash: rgba(229, 72, 77, 0.38); }
 @keyframes vault-flash { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ---------------- big sample company ---------------- */
+.vault .chips select { max-width: 100%; min-width: 240px; }
+.vault-search { width: 100%; margin-bottom: 12px; }
+.vault-more { display: block; margin: 14px auto 0; }

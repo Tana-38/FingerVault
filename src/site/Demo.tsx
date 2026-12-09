@@ -9,7 +9,7 @@ import { reduced } from './motion'
 import { useStore } from '../data/store'
 import ConfirmDialog from '../pages/components/ConfirmDialog'
 import {
-  browserDb, nextFreeSlot, PracticeSensor, resetPractice, SerialSensor, supabaseDb,
+  browserDb, nextFreeSlot, PracticeSensor, PRACTICE_CAPACITY, resetPractice, SerialSensor, supabaseDb,
   type AccessLog, type Db, type NewPerson, type Person, type Sensor, type SensorEvents,
 } from '../data/vault'
 import './vault.css'
@@ -29,6 +29,7 @@ const EMPTY: NewPerson = {
   allergies: '', medical_conditions: '', emergency_contact_name: '', emergency_contact_phone: '',
 }
 const STEPS = ['Who they are', 'Medical', 'Fingerprint']
+const PAGE = 30 // people shown at a time on the People tab
 
 /** Supabase from last time, if the user saved it. */
 function savedDb(): Db {
@@ -47,8 +48,10 @@ export default function Demo() {
   const [traffic, setTraffic] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [ready, setReady] = useState(true)
-  const [capacity, setCapacity] = useState(127)
+  const [capacity, setCapacity] = useState(PRACTICE_CAPACITY)
   const [people, setPeople] = useState<Person[]>([])
+  const [q, setQ] = useState('') // People tab search
+  const [shown, setShown] = useState(PAGE)
   const [logs, setLogs] = useState<AccessLog[]>([])
   const [result, setResult] = useState<Result | null>(null)
   // The background flashes green when something works and red when it fails.
@@ -78,6 +81,8 @@ export default function Demo() {
   }))
   const [sensor, setSensor] = useState<Sensor>(() => new PracticeSensor(ev))
   const practice = sensor instanceof PracticeSensor
+  const needle = q.trim().toLowerCase()
+  const matching = needle ? people.filter((p) => [p.full_name, p.emp_code, p.department, p.designation].some((t) => t.toLowerCase().includes(needle))) : people
 
   async function refresh() {
     try {
@@ -227,7 +232,7 @@ export default function Demo() {
     setSensor(new PracticeSensor(ev))
     setDb(browserDb())
     setResult(null)
-    toast('Practice data is back to the two sample people.', 'info')
+    toast('Practice data is back to the sample company.', 'info')
   }
 
   // Breadboard: 0 scan · 1 enroll tab · 2 remove the selected person · 3 sensor info
@@ -322,7 +327,13 @@ export default function Demo() {
                 <div className="vault-finger">
                   <small>Practice: whose finger is on the sensor?</small>
                   <div className="chips">
-                    {people.map((p) => (
+                    {people.length > 12 ? (
+                      <select aria-label="Whose finger" value={finger !== null && people.some((p) => p.fp_id === finger) ? finger : ''}
+                        onChange={(e) => e.target.value && setFinger(Number(e.target.value))}>
+                        <option value="">Pick one of {people.length} people…</option>
+                        {people.map((p) => <option key={p.id} value={p.fp_id}>{p.full_name} ({p.department})</option>)}
+                      </select>
+                    ) : people.map((p) => (
                       <button key={p.id} className={finger === p.fp_id ? 'chip on' : 'chip'} onClick={() => setFinger(p.fp_id)}>
                         {p.full_name.split(' ')[0]}
                       </button>
@@ -353,11 +364,15 @@ export default function Demo() {
         {tab === 'people' && (
           <div className="vault-people">
             {people.length === 0 && <p className="vault-empty">No one is enrolled yet. Start on the Enroll tab.</p>}
+            {people.length > PAGE && (
+              <input className="vault-search" type="search" placeholder="Search name, code or department…" aria-label="Search people"
+                value={q} onChange={(e) => { setQ(e.target.value); setShown(PAGE) }} />
+            )}
             <ul className="vault-list">
-              {people.map((p, i) => (
+              {matching.slice(0, shown).map((p, i) => (
                 <li
                   key={p.id}
-                  style={{ '--i': i } as React.CSSProperties}
+                  style={{ '--i': i % PAGE } as React.CSSProperties}
                   className={selected === p.id ? 'sel' : ''}
                   onClick={() => setSelected(selected === p.id ? null : p.id)}
                 >
@@ -380,6 +395,12 @@ export default function Demo() {
                 </li>
               ))}
             </ul>
+            {matching.length === 0 && people.length > 0 && <p className="vault-empty">No one matches "{q}".</p>}
+            {matching.length > shown && (
+              <button className="secondary vault-more" onClick={() => setShown(shown + PAGE)}>
+                Show {Math.min(PAGE, matching.length - shown)} more ({matching.length - shown} not shown)
+              </button>
+            )}
             <div className="vault-tools">
               <button className="secondary" disabled={busy || !ready} onClick={sensorInfo}>Sensor info</button>
               <button className="secondary danger-text" disabled={busy || !ready} onClick={() => setWipe(true)}>Wipe sensor</button>
