@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PAID_ALLOWANCE, checkSummary, companyLeave, leaveResult, profileFor, rupees } from './profiles'
+import { checkSummary, companyLeave, leaveResult, profileFor, rupees } from './profiles'
 import { SAMPLE_PEOPLE } from '../pages/peopleStats'
 
 const ids = Object.keys(SAMPLE_PEOPLE).map(Number)
@@ -37,11 +37,10 @@ describe('sample profiles', () => {
     expect(profileFor(150)).toEqual(profileFor(150))
   })
 
-  it('give everyone a CV, a certificate, a salary and sensible leave', () => {
+  it('give everyone a CV, a salary and sensible leave', () => {
     for (const id of ids) {
       const p = profileFor(id)
-      expect(p.certificates.length).toBeGreaterThan(0)
-      expect(p.cv.jobs.length).toBeGreaterThan(0)
+            expect(p.cv.jobs.length).toBeGreaterThan(0)
       expect(p.cv.skills.length).toBeGreaterThanOrEqual(3)
       expect(p.salary).toBeGreaterThanOrEqual(16000)
       expect(Object.values(p.leave).every((n) => n >= 0 && Number.isInteger(n))).toBe(true)
@@ -51,13 +50,25 @@ describe('sample profiles', () => {
     }
   })
 
-  it('mix people within and over the allowance, so the demo has both', () => {
+  it('is a real mix: many deductions, some near the limit, some clean', () => {
     const c = companyLeave(ids)
-    expect(c.over).toBeGreaterThan(0)
-    expect(c.over).toBeLessThan(ids.length * 0.3) // a minority, not half the company
-    expect(c.avgTaken).toBeGreaterThan(3)
-    expect(c.avgTaken).toBeLessThan(PAID_ALLOWANCE)
-    expect(c.total).toBeGreaterThan(0)
+    const results = ids.map((id) => { const p = profileFor(id); return leaveResult(p.leave, p.salary) })
+    expect(c.over).toBeGreaterThan(ids.length * 0.25) // plenty of people get a deduction...
+    expect(c.over).toBeLessThan(ids.length * 0.5)     // ...but not most of the company
+    expect(results.filter((r) => !r.deduct && r.left <= 4).length).toBeGreaterThan(10) // near the limit
+    expect(results.filter((r) => !r.deduct && r.left > 4).length).toBeGreaterThan(ids.length * 0.3) // and a good number comfortable
+    expect(c.total).toBeGreaterThan(300000)
+  })
+
+  it('has verified, pending and unverifiable checks, and not everyone is clean', () => {
+    const items = (id: number) => { const p = profileFor(id); return [...p.cv.jobs, ...p.certificates] }
+    const has = (c: string) => ids.filter((id) => items(id).some((x) => x.check === c)).length
+    const clean = ids.filter((id) => items(id).every((x) => x.check === 'Verified')).length
+    expect(has('Pending')).toBeGreaterThan(ids.length * 0.2)
+    expect(has('Could not verify')).toBeGreaterThan(ids.length * 0.2)
+    expect(clean).toBeGreaterThan(10)
+    expect(clean).toBeLessThan(ids.length * 0.5)
+    expect(ids.some((id) => profileFor(id).certificates.length === 0)).toBe(true)
   })
 
   it('summarises background checks', () => {

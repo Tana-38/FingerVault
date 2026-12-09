@@ -98,7 +98,8 @@ const NOW_YEAR = 2026
 /** Days someone could have been in so far this year (weekdays up to early December). */
 const WORK_DAYS_SO_FAR = 235
 
-const check = (r: () => number): Check => { const x = r(); return x < 0.84 ? 'Verified' : x < 0.95 ? 'Pending' : 'Could not verify' }
+// About 7 in 10 confirmed, 2 in 10 still waiting, 1 in 10 that could not be confirmed.
+const check = (r: () => number): Check => { const x = r(); return x < 0.7 ? 'Verified' : x < 0.88 ? 'Pending' : 'Could not verify' }
 
 /** Everything about one person in the sample company. */
 export function profileFor(id: number): Profile {
@@ -115,15 +116,16 @@ export function profileFor(id: number): Profile {
     jobs.unshift({ employer: pick(r, EMPLOYERS), role: pick(r, d.roles), from: end - len, to: end, check: check(r) })
     end -= len
   }
-  const certificates: Certificate[] = sample(r, d.certs, 1 + Math.floor(r() * 3)).map((title) => ({
+  const certCount = r() < 0.12 ? 0 : 1 + Math.floor(r() * 3) // some people have none
+  const certificates: Certificate[] = sample(r, d.certs, certCount).map((title) => ({
     title, issuer: pick(r, ISSUERS), year: NOW_YEAR - 1 - Math.floor(r() * 9), check: check(r),
   }))
   const [lo, hi] = PAY[dept]
   const salary = Math.round((lo + r() * (hi - lo)) / 500) * 500
 
   // Time off comes from how often they really come in, so it agrees with the People dashboard.
-  const away = Math.round((1 - SAMPLE_SHOW[id]) * WORK_DAYS_SO_FAR * (0.35 + r() * 0.3))
-  const unapproved = Math.min(away, r() < 0.12 ? 1 + Math.floor(r() * 3) : 0) // about one person in eight
+  const away = Math.round((1 - SAMPLE_SHOW[id]) * WORK_DAYS_SO_FAR * (0.4 + r() * 0.5))
+  const unapproved = Math.min(away, r() < 0.2 ? 1 + Math.floor(r() * 4) : 0) // about two in ten skipped days without approval
   const approved = away - unapproved
   const sick = Math.round(approved * 0.4)
   const earned = Math.round(approved * 0.2)

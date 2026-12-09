@@ -46,11 +46,14 @@ export function LeavePay({ profile }: { profile: Profile }) {
 
 export function CvAndCerts({ profile }: { profile: Profile }) {
   const { cv, certificates } = profile
-  const sum = checkSummary(profile)
+  const sum = checkSummary({ cv, certificates }) // jobs and certificates together
+  const certSum = checkSummary({ cv: { ...cv, jobs: [] }, certificates })
+  const jobSum = checkSummary({ cv, certificates: [] })
   return (
     <>
       <section className="pf-block">
         <h4>CV <small>{cv.years} {cv.years === 1 ? 'year' : 'years'} of experience · joined {profile.joined}</small></h4>
+        <p className="pf-line muted">Past jobs: {jobSum.text}. Overall: {sum.text}.</p>
         <p className="pf-line"><b>{cv.headline}</b></p>
         {cv.education && <p className="pf-line muted">{cv.education}</p>}
         {cv.skills.length > 0 && <p className="pf-tags">{cv.skills.map((s) => <span key={s}>{s}</span>)}</p>}
@@ -67,7 +70,7 @@ export function CvAndCerts({ profile }: { profile: Profile }) {
         <FileLink name={cv.file} url={cv.fileUrl} />
       </section>
       <section className="pf-block">
-        <h4>Certificates <small>{sum.text}</small></h4>
+        <h4>Certificates <small>{certSum.text}</small></h4>
         {certificates.length === 0 ? <p className="pf-line muted">None added.</p> : (
           <ul className="pf-list">
             {certificates.map((c, i) => (
