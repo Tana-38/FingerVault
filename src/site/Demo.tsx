@@ -14,7 +14,7 @@ import EditPerson from './EditPerson'
 import type { Certificate, Job, Profile } from '../data/profiles'
 import {
   browserDb, nextFreeSlot, PracticeSensor, PRACTICE_CAPACITY, sampleIdOf, resetPractice, SerialSensor, supabaseDb,
-  type AccessLog, type Db, type NewPerson, type Person, type Sensor, type SensorEvents,
+  applyScan, type AccessLog, type Db, type NewPerson, type Person, type Sensor, type SensorEvents,
 } from '../data/vault'
 import './vault.css'
 
@@ -67,6 +67,9 @@ export default function Demo() {
   const [editing, setEditing] = useState<Person['id'] | null>(null)
   const [logs, setLogs] = useState<AccessLog[]>([])
   const [result, setResult] = useState<Result | null>(null)
+  // Who is inside right now, as fingerprint slots. Worked out here from each MATCH's IN/OUT, so the firmware is unchanged.
+  // The Uno starts with everyone OUT whenever it is connected, so this starts empty too.
+  const [inside, setInside] = useState<number[]>([])
   // The background flashes green when something works and red when it fails.
   const [flash, setFlash] = useState<{ tone: 'ok' | 'bad'; n: number } | null>(null)
   const pulse = (tone: 'ok' | 'bad') => setFlash({ tone, n: Date.now() })
@@ -136,6 +139,8 @@ export default function Demo() {
         await db.log({ fp_id: null, employee_id: null, result: 'NOMATCH', confidence: null })
       } else if (res.startsWith('MATCH:')) {
         const [, id, score, dir] = res.split(':') // dir is missing on older firmware
+        // The board has already flipped this person IN/OUT, so count it before any database call can fail.
+        if (dir === 'IN' || dir === 'OUT') setInside((now) => applyScan(now, +id, dir))
         const person = (await db.people()).find((p) => p.fp_id === +id)
         await db.log({ fp_id: +id, employee_id: person?.id ?? null, result: 'MATCH', confidence: +score })
         setResult(person ? { kind: 'granted', person, score: +score, dir: dir === 'IN' || dir === 'OUT' ? dir : undefined } : { kind: 'orphan', slot: +id })
@@ -192,6 +197,7 @@ export default function Demo() {
       if (!res.startsWith('OK:DELETE') && !window.confirm(`The sensor could not delete the print (${res}). Remove the record anyway?`)) return
       await db.remove(p.id)
       if (selected === p.id) setSelected(null)
+      setInside((now) => now.filter((x) => x !== p.fp_id))
       toast(`${p.full_name} was removed.`, 'ok')
       await refresh()
     } catch (e) {
@@ -212,6 +218,7 @@ export default function Demo() {
     setWipe(false)
     try {
       const res = await sensor.send('EMPTY')
+      if (res.startsWith('OK')) setInside([])
       toast(res.startsWith('OK') ? 'Every print on the sensor was erased. The records stay.' : res, res.startsWith('OK') ? 'ok' : 'error')
     } catch (e) { toast(errText(e), 'error') }
   }
@@ -220,6 +227,7 @@ export default function Demo() {
     try {
       const s = await SerialSensor.open(ev)
       setSensor(s)
+      setInside([]) // the Uno restarts when the port opens, so everyone is OUT again
       setReady(false)
       setMsg('Waiting for the Arduino to start…')
     } catch (e) {
@@ -233,6 +241,7 @@ export default function Demo() {
     pulse('bad')
     sensor.close()
     setSensor(new PracticeSensor(ev))
+    setInside([])
     setReady(true)
     setCapacity(127)
     setMsg('')
@@ -249,6 +258,7 @@ export default function Demo() {
   function resetDemo() {
     resetPractice()
     setSensor(new PracticeSensor(ev))
+    setInside([])
     setDb(browserDb())
     setResult(null)
     toast('Practice data is back to the sample company.', 'info')
@@ -363,6 +373,7 @@ export default function Demo() {
               )}
             </div>
             <div className="vault-scan-right">
+              <InsideNow people={people.filter((p) => inside.includes(p.fp_id))} />
               <ResultCard result={result} />
               <RecentScans logs={logs} />
             </div>
@@ -551,6 +562,20 @@ function ResultCard({ result }: { result: Result | null }) {
         </a>
       )}
     </article>
+  )
+}
+
+function InsideNow({ people }: { people: Person[] }) {
+  return (
+    <div className="vault-inside" aria-live="polite">
+      <div className="vault-inside-n"><b>{people.length}</b><small>{people.length === 1 ? 'person' : 'people'} inside right now</small></div>
+      {people.length > 0 && (
+        <p>
+          {people.slice(0, 6).map((p) => p.full_name.split(' ')[0]).join(', ')}
+          {people.length > 6 && ` and ${people.length - 6} more`}
+        </p>
+      )}
+    </div>
   )
 }
 

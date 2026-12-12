@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach } from 'vitest'
-import { classify, nextFreeSlot, PracticeSensor, PRACTICE_CAPACITY, SYNTHETIC_SLOT_BASE, browserDb, supabaseDb, loadBrowserPeople, sampleIdOf, SAMPLE_PEOPLE, type Person } from './vault'
+import { applyScan, classify, nextFreeSlot, PracticeSensor, PRACTICE_CAPACITY, SYNTHETIC_SLOT_BASE, browserDb, supabaseDb, loadBrowserPeople, sampleIdOf, SAMPLE_PEOPLE, type Person } from './vault'
 
 beforeEach(() => {
   const m = new Map<string, string>()
@@ -142,5 +142,14 @@ describe('real Supabase people next to the made-up company', () => {
     expect(calls.find((c) => c.method === 'POST')?.prefer).toBe('return=representation')
     expect((JSON.parse(calls.find((c) => c.method === 'POST')!.body!) as Record<string, unknown>).profile).toBeUndefined()
     expect(JSON.parse(localStorage.getItem('fv_profiles')!)['77']).toEqual(profile) // saved under the id Supabase gave back
+  })
+})
+
+describe('applyScan', () => {
+  it('adds on IN, removes on OUT, never duplicates', () => {
+    expect(applyScan([], 4, 'IN')).toEqual([4])
+    expect(applyScan([4], 4, 'IN')).toEqual([4])
+    expect(applyScan([4, 7], 4, 'OUT')).toEqual([7])
+    expect(applyScan([], 9, 'OUT')).toEqual([])
   })
 })

@@ -396,3 +396,9 @@ export function nextFreeSlot(people: Pick<Person, 'fp_id'>[], capacity: number):
 export function resetPractice() {
   for (const k of [SLOTS_KEY, PEOPLE_KEY, LOGS_KEY]) localStorage.removeItem(k) // the copy of the real people stays
 }
+
+/** The slots inside after one scan. The board says IN or OUT, so this never has to guess. */
+export function applyScan(inside: number[], slot: number, dir: 'IN' | 'OUT'): number[] {
+  const rest = inside.filter((x) => x !== slot)
+  return dir === 'IN' ? [...rest, slot] : rest
+}

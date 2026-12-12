@@ -313,3 +313,9 @@
 .vault-views { justify-content: flex-start; margin: 0 0 12px; }
 .pf-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
 .vault-list li > .ep { grid-column: 1 / -1; }
+
+.vault-inside { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 14px 18px; margin-bottom: 14px; border: 1px solid var(--sky); border-radius: 18px; background: #fffdf7; }
+.vault-inside-n { display: flex; align-items: baseline; gap: 10px; }
+.vault-inside-n b { font-size: 2.2rem; line-height: 1; color: var(--blue); font-variant-numeric: tabular-nums; }
+.vault-inside-n small { font-weight: 600; }
+.vault-inside p { margin: 0; color: var(--ink); opacity: 0.7; font-size: 0.9rem; }
